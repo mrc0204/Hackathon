@@ -1,26 +1,219 @@
+/* ─── Google Fonts — Premium fallbacks (must be first @import) ── */
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,600&family=Cinzel:wght@400;500;600;700;900&family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
 @import "tailwindcss";
+@variant dark (&:where(.dark, .dark *));
+
+/* ─── Custom Self-Hosted Fonts ─────────────────────────────────── */
+
+/* 1. Maybro — Navbar brand logo */
+@font-face {
+  font-family: 'Maybro';
+  src: url('/fonts/Maybro.otf') format('opentype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 2. Brother Signature — Owner section heading */
+@font-face {
+  font-family: 'BrotherSignature';
+  src: url('/fonts/BrotherSignature.otf') format('opentype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 3. Brooklyn Free Regular — Owner warden signature text */
+@font-face {
+  font-family: 'BrooklynFree';
+  src: url('/fonts/BrooklynFree.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 4. Beauty Mountains — Section headings (h2s outside hero) */
+@font-face {
+  font-family: 'BeautyMountains';
+  src: url('/fonts/BeautyMountains.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 5. NORWAY — Navbar section hyperlinks */
+@font-face {
+  font-family: 'Norway';
+  src: url('/fonts/Norway.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 6. Trovical Calm Free Italic — Hero "Premium Living for Ambitious Minds" */
+@font-face {
+  font-family: 'TrovicalCalm';
+  src: url('/fonts/TrovicalCalm.otf') format('opentype');
+  font-weight: normal;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* 7. Quorova Demo Light — All section headings */
+@font-face {
+  font-family: 'QurovademoLight';
+  src: url('/fonts/QurovademoLight.otf') format('opentype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #FAF8F5; /* Warm Ivory/Linen Background */
+  --foreground: #2E2620; /* Earthy Cocoa/Charcoal Main Text */
+  --card: #FFFFFF; /* Pure White Card */
+  --card-foreground: #2E2620;
+  --primary: #A96F56; /* Elegant Muted Terracotta */
+  --primary-hover: #925C44;
+  --secondary: #C5A059; /* Luxurious Champagne Gold */
+  --secondary-hover: #AF8E4D;
+  --accent: #556B2F; /* Warm Olive Green */
+  --accent-hover: #455725;
+  --border: #E8E2D9; /* Warm Linen Borders */
+  --muted: #8C8075; /* Soft Muted Taupe */
+  --ring: rgba(169, 111, 86, 0.15);
+  --danger: #B23B3B;
+  --warning: #C28B2F;
+  --success: #4F6D4F;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+.dark {
+  --background: #14100D; /* Rich Obsidian-Espresso Background */
+  --foreground: #F5F2EB; /* Alabaster Soft White Main Text */
+  --card: #1C1713; /* Warm Roasted Espresso Card Background */
+  --card-foreground: #F5F2EB;
+  --primary: #D5987D; /* Warm Sand Terracotta */
+  --primary-hover: #C5886E;
+  --secondary: #ECC272; /* Warm Gold */
+  --secondary-hover: #DCB262;
+  --accent: #8AA38F; /* Soft Sage Green */
+  --accent-hover: #79927E;
+  --border: #2D251F; /* Warm Espresso Borders */
+  --muted: #A39689; /* Warm Sepia Muted Text */
+  --ring: rgba(213, 152, 125, 0.2);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-bg-main: var(--background);
+  --color-text-main: var(--foreground);
+  --color-card-main: var(--card);
+  --color-card-text: var(--card-foreground);
+  --color-primary-main: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary-main: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-accent-main: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-border-main: var(--border);
+  --color-muted-main: var(--muted);
+  --color-ring-main: var(--ring);
+  --color-danger-main: var(--danger);
+  --color-warning-main: var(--warning);
+  --color-success-main: var(--success);
+
+  /* ─── Custom font tokens ───────────────────── */
+  --font-sans: 'Plus Jakarta Sans', sans-serif;
+  --font-poppins: 'Cormorant Garamond', Georgia, serif;
+  --font-outfit: 'Outfit', sans-serif;
+  --font-sora: 'Cinzel', serif;
+
+  --font-maybro: 'Maybro', 'Cormorant Garamond', serif;
+  --font-brother: 'BrotherSignature', cursive;
+  --font-brooklyn: 'BrooklynFree', cursive;
+  --font-beauty: 'BeautyMountains', serif;
+  --font-norway: 'Norway', sans-serif;
+  --font-trovical: 'TrovicalCalm', 'Cormorant Garamond', serif;
+  --font-quorova: 'QurovademoLight', 'Cormorant Garamond', serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+/* Global breathing room for all text */
+p {
+  line-height: 1.8;
+  letter-spacing: 0.012em;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+/* Glassmorphism Styles */
+.glassmorphism {
+  background: rgba(251, 249, 246, 0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(232, 226, 217, 0.4);
+  box-shadow: 0 10px 30px 0 rgba(46, 38, 32, 0.02);
+}
+
+.dark .glassmorphism {
+  background: rgba(28, 23, 19, 0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  box-shadow: 0 10px 30px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* Custom premium hover button gradients */
+.btn-premium {
+  position: relative;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+  color: white;
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+.btn-premium::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -50%;
+  width: 200%;
+  height: 100%;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: skewX(-25deg);
+  transition: 0.75s;
+  opacity: 0;
+}
+
+.btn-premium:hover::after {
+  left: 125%;
+  opacity: 1;
+}
+
+/* Custom Input Focus styling */
+input, select, textarea {
+  transition: all 0.2s ease-in-out;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--ring);
 }

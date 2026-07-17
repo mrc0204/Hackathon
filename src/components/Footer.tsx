@@ -61,7 +61,7 @@ export default function Footer({ contact }: FooterProps) {
     { name: "Gallery", href: "#gallery" },
     { name: "Rooms", href: "#rooms" },
     { name: "Testimonials", href: "#testimonials" },
-    { name: "FAQ", href: "#faq" },
+    { name: "AI Assistant", href: "#ai-assistant" },
     { name: "Contact", href: "#contact" },
   ];
 

@@ -10,7 +10,7 @@ import Gallery from "@/components/Gallery";
 import WhyChooseUs from "@/components/WhyChooseUs";
 import HostStory from "@/components/HostStory";
 import Testimonials from "@/components/Testimonials";
-import Faq from "@/components/Faq";
+import AiAssistant from "@/components/AiAssistant";
 import Contact from "@/components/Contact";
 import Footer from "@/components/Footer";
 import BookingModal from "@/components/BookingModal";
@@ -130,8 +130,8 @@ export default function Home() {
             {/* Contact Section */}
             <Contact contact={contact} />
 
-            {/* FAQ Section */}
-            <Faq />
+            {/* AI Assistant Section */}
+            <AiAssistant />
           </main>
 
           {/* Footer Navigation */}

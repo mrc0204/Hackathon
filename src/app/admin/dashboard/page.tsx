@@ -49,7 +49,11 @@ import {
   Check,
   Building,
   UserPlus,
-  AlertCircle
+  AlertCircle,
+  UserMinus,
+  ChevronUp,
+  ChevronDown,
+  FolderOpen
 } from "lucide-react";
 import { 
   dbService, 
@@ -59,6 +63,7 @@ import {
   GalleryImage,
   DEFAULT_CONTACT 
 } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 import ThemeToggle from "@/components/ThemeToggle";
 
 // ==========================================
@@ -154,6 +159,8 @@ type ActiveTab =
   | "bookings"
   | "rooms"
   | "tenants"
+  | "inactive"
+  | "room_directory"
   | "food"
   | "payments"
   | "gallery"
@@ -223,6 +230,33 @@ export default function AdminDashboard() {
   const [selectedLedgerStudentId, setSelectedLedgerStudentId] = useState<string | null>(null);
   const [selectedLedgerYear, setSelectedLedgerYear] = useState<number>(() => new Date().getFullYear());
   const [activeEditPayment, setActiveEditPayment] = useState<any | null>(null);
+
+  // Reassign / Assign Room State
+  const [reassignTenantId, setReassignTenantId] = useState<string | null>(null);
+  const [reassignRoomSearch, setReassignRoomSearch] = useState("");
+  const [reassignSelectedRoom, setReassignSelectedRoom] = useState<any | null>(null);
+  
+  // Room Directory Expand/Collapse State
+  const [expandedRoomNumbers, setExpandedRoomNumbers] = useState<Record<string, boolean>>({});
+
+  const toggleRoomExpand = (roomNum: string) => {
+    setExpandedRoomNumbers(prev => ({
+      ...prev,
+      [roomNum]: !prev[roomNum]
+    }));
+  };
+  const [reassignBillingMonth, setReassignBillingMonth] = useState<number>(() => new Date().getMonth() + 1);
+  const [reassignBillingYear, setReassignBillingYear] = useState<number>(() => new Date().getFullYear());
+  const [reassignDueDate, setReassignDueDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 5);
+    return d.toISOString().split("T")[0];
+  });
+  const [reassignPaymentDate, setReassignPaymentDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
+  const [reassignAmountDue, setReassignAmountDue] = useState<number>(0);
+  const [reassignAmountPaid, setReassignAmountPaid] = useState<number>(0);
+  const [reassignPaymentStatus, setReassignPaymentStatus] = useState<string>("pending");
+  const [reassignNotes, setReassignNotes] = useState<string>("Initial room assignment check-in invoice.");
 
   // Reviews Tab States
   const [activeEditReview, setActiveEditReview] = useState<any | null>(null);
@@ -388,7 +422,8 @@ export default function AdminDashboard() {
         setPayments(getLocalStorage("mqboyspg_payments", DEFAULT_PAYMENTS));
       }
       
-      setFoodMenu(getLocalStorage("mqboyspg_food_menu", DEFAULT_MENU));
+      const menuData = await dbService.getFoodMenu();
+      setFoodMenu(menuData);
       setReviews(getLocalStorage("mqboyspg_reviews", DEFAULT_REVIEWS));
 
       setLoading(false);
@@ -505,6 +540,108 @@ export default function AdminDashboard() {
       setActiveTenantEdit(null);
     } catch (err: any) {
       showToast(err.message || "Failed to update resident details.", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const assignRoomToTenant = async (studentId: string, room: any, payment: any) => {
+    const student = tenants.find(t => t.id === studentId);
+    if (!student) return;
+
+    if (!confirm(`Are you sure you want to assign Room ${room.roomNumber} to ${student.name} and generate the initial invoice?`)) {
+      return;
+    }
+
+    setSaving(true);
+    try {
+      // Calculate status and payment date dynamically to prevent check constraint violations
+      let finalStatus = "pending";
+      const amtDue = Number(payment.amountDue);
+      const amtPaid = Number(payment.amountPaid);
+      let payDate = null;
+
+      if (amtPaid >= amtDue && amtDue > 0) {
+        finalStatus = "paid";
+        payDate = payment.paymentDate || new Date().toISOString().split("T")[0];
+      } else if (amtPaid > 0 && amtPaid < amtDue) {
+        finalStatus = "partial";
+        payDate = payment.paymentDate || new Date().toISOString().split("T")[0];
+      } else {
+        if (payment.dueDate && new Date(payment.dueDate) < new Date()) {
+          finalStatus = "overdue";
+        }
+      }
+
+      if (dbService.isSupabaseActive()) {
+        const updatedStudent = {
+          ...student,
+          roomNumber: room.roomNumber
+        };
+        await dbService.updateTenant(studentId, updatedStudent);
+
+        // Create initial payment in Supabase
+        if (payment) {
+          const client = supabase!;
+          const { error: payError } = await client.from("payments").insert({
+            student_id: studentId,
+            billing_year: Number(payment.billingYear),
+            billing_month: Number(payment.billingMonth),
+            due_date: payment.dueDate,
+            amount_due: amtDue,
+            amount_paid: amtPaid,
+            status: finalStatus,
+            payment_date: payDate,
+            notes: payment.notes || null
+          });
+          if (payError) {
+            console.error("Payment creation error:", payError);
+            throw new Error("Failed to create initial payment: " + payError.message);
+          }
+        }
+        await loadAllData();
+      } else {
+        // Mock Mode:
+        // 1. Update student room number
+        const updatedTenants = tenants.map(t => {
+          if (t.id === studentId) {
+            return { ...t, roomNumber: room.roomNumber };
+          }
+          return t;
+        });
+        syncCustomCollection("mqboyspg_tenants", updatedTenants, setTenants);
+
+        // 2. Decrement room vacancies
+        const localRooms = getLocalStorage("mqboyspg_rooms", DEFAULT_ROOMS);
+        const matchedRoom = localRooms.find((r: any) => r.id === room.id || r.name === room.name);
+        if (matchedRoom) {
+          matchedRoom.availableRooms = Math.max(0, matchedRoom.availableRooms - 1);
+          matchedRoom.currentOccupancy = (matchedRoom.currentOccupancy || 0) + 1;
+          syncCustomCollection("mqboyspg_rooms", localRooms, setRooms);
+        }
+
+        // 3. Create initial payment in mock db
+        if (payment) {
+          const mockPayments = getLocalStorage("mqboyspg_payments", DEFAULT_PAYMENTS);
+          const newPay = {
+            id: "p_" + Math.random().toString(36).substr(2, 9),
+            tenantName: student.name,
+            roomNumber: room.roomNumber,
+            amount: amtDue,
+            dueDate: payment.dueDate,
+            status: finalStatus === "paid" ? "Paid" : (finalStatus === "overdue" ? "Overdue" : "Pending"),
+            paidDate: payDate || ""
+          };
+          mockPayments.push(newPay);
+          mockDb.setStorageItem("mqboyspg_payments", mockPayments);
+          setPayments(mockPayments);
+        }
+      }
+      showToast(`${student.name} assigned to Room ${room.roomNumber} successfully.`, "success");
+      setReassignTenantId(null);
+      setReassignSelectedRoom(null);
+    } catch (err: any) {
+      showToast(err.message || "Failed to assign room.", "error");
     } finally {
       setSaving(false);
     }
@@ -1250,6 +1387,7 @@ Thank you.`;
   // 4. Tenant Management tab
   const renderTenants = () => {
     const filtered = tenants.filter(t => {
+      if (!t.roomNumber || t.roomNumber === "Unassigned") return false;
       if (tenantFilter !== "all" && t.rentStatus !== tenantFilter) return false;
       return t.name.toLowerCase().includes(searchQuery.toLowerCase()) || t.college.toLowerCase().includes(searchQuery.toLowerCase());
     });
@@ -1369,6 +1507,194 @@ Thank you.`;
     );
   };
 
+  const renderInactiveTenants = () => {
+    const unassignedTenants = tenants.filter(t => !t.roomNumber || t.roomNumber === "Unassigned");
+    const filtered = unassignedTenants.filter(t => {
+      return t.name.toLowerCase().includes(searchQuery.toLowerCase()) || t.college.toLowerCase().includes(searchQuery.toLowerCase());
+    });
+
+    return (
+      <div className="space-y-6 animate-in fade-in duration-300">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-2xl font-poppins font-black text-text-main">Inactive / Unassigned Residents</h3>
+            <p className="text-xs text-muted-main mt-0.5">Manage students who have joined but do not have a room assignment.</p>
+          </div>
+        </div>
+
+        {/* Toolbar */}
+        <div className="flex flex-wrap gap-4 items-center justify-between p-4 bg-bg-main border border-border-main rounded-2xl">
+          <div className="flex items-center gap-2">
+            <Search size={14} className="text-muted-main" />
+            <input 
+              type="text" 
+              placeholder="Search by student or college..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="bg-transparent border-0 text-xs text-text-main focus:outline-none focus:ring-0 w-44 sm:w-60"
+            />
+          </div>
+        </div>
+
+        {/* Grid List */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filtered.length === 0 ? (
+            <div className="col-span-full text-center py-12 bg-card-main border border-border-main rounded-3xl text-muted-main italic font-semibold">
+              No unassigned or inactive residents found.
+            </div>
+          ) : (
+            filtered.map((t) => (
+              <div key={t.id} className="bg-card-main border border-border-main rounded-3xl p-6.5 shadow-sm space-y-4 hover:translate-y-[-2px] transition-all duration-300">
+                <div className="flex justify-between items-start">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-amber-500/10 text-amber-500 flex items-center justify-center font-bold text-sm shrink-0">
+                      {t.name.split(" ").map((n: string) => n[0]).join("")}
+                    </div>
+                    <div>
+                      <h4 className="font-poppins font-bold text-sm text-text-main">{t.name}</h4>
+                      <span className="text-[10px] text-muted-main">{t.college}</span>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-amber-50 text-amber-600">
+                    Unassigned
+                  </span>
+                </div>
+
+                <div className="space-y-2 text-xs border-t border-b border-border-main/50 py-3">
+                  <div className="flex justify-between">
+                    <span className="text-muted-main">Room:</span>
+                    <span className="font-semibold text-rose-500">Unassigned</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-main">Phone:</span>
+                    <span className="font-semibold text-text-main">{t.phone}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-main">Joined:</span>
+                    <span className="font-semibold text-text-main">{t.joiningDate}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button 
+                    onClick={() => setActiveTenantEdit(t)}
+                    className="flex-1 py-2 text-center border border-border-main hover:border-primary-main text-[9px] font-bold uppercase rounded-xl transition-all cursor-pointer"
+                  >
+                    Profile
+                  </button>
+                  <button 
+                    onClick={() => {
+                      setReassignRoomSearch("");
+                      setReassignSelectedRoom(null);
+                      setReassignTenantId(t.id);
+                    }}
+                    className="flex-1 py-2 text-center bg-primary-main hover:bg-primary-hover text-white text-[9px] font-bold uppercase rounded-xl transition-all cursor-pointer shadow-sm"
+                  >
+                    Assign Room
+                  </button>
+                  <button 
+                    onClick={() => deleteTenant(t.id, t.name)}
+                    className="p-2.5 border border-rose-250 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-rose-500 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderRoomDirectory = () => {
+    // 1. Gather all rooms dynamically
+    const uniqueTenantRooms = Array.from(new Set(tenants.map(t => t.roomNumber).filter(r => r && r !== "Unassigned")));
+    const physicalRoomNumbers = physicalRooms.map(r => r.roomNumber);
+    const allRooms = Array.from(new Set([...physicalRoomNumbers, ...uniqueTenantRooms])).sort((a, b) => a.localeCompare(b));
+
+    return (
+      <div className="space-y-6 animate-in fade-in duration-300">
+        <div>
+          <h3 className="text-2xl font-poppins font-black text-text-main">Room Directory</h3>
+          <p className="text-xs text-muted-main mt-0.5">Room-wise residents navigation directory. Group residents and open ledgers.</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {allRooms.length === 0 ? (
+            <div className="col-span-full text-center py-12 bg-card-main border border-border-main rounded-3xl text-muted-main italic font-semibold">
+              No rooms found in the system.
+            </div>
+          ) : (
+            allRooms.map((roomNumber) => {
+              const roomTenants = tenants.filter(t => t.roomNumber === roomNumber);
+              const isExpanded = !!expandedRoomNumbers[roomNumber];
+              const occupancyCount = roomTenants.length;
+
+              return (
+                <div 
+                  key={roomNumber} 
+                  className="bg-card-main border border-border-main rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-300"
+                >
+                  {/* Room Card Header */}
+                  <button 
+                    onClick={() => toggleRoomExpand(roomNumber)}
+                    className="w-full px-6 py-5 flex items-center justify-between text-left hover:bg-primary-main/5 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Building className="text-primary-main shrink-0" size={18} />
+                      <div>
+                        <h4 className="font-poppins font-bold text-sm text-text-main">Room {roomNumber}</h4>
+                        <span className="text-[10px] text-muted-main font-medium uppercase">
+                          {occupancyCount === 0 ? "Empty" : `${occupancyCount} ${occupancyCount === 1 ? "Resident" : "Residents"}`}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-muted-main">
+                      {isExpanded ? (
+                        <ChevronUp size={16} className="transition-transform duration-300" />
+                      ) : (
+                        <ChevronDown size={16} className="transition-transform duration-300" />
+                      )}
+                    </div>
+                  </button>
+
+                  {/* Expandable Section */}
+                  {isExpanded && (
+                    <div className="px-6 pb-5 pt-1 border-t border-border-main/50 bg-bg-main/20 animate-in slide-in-from-top-2 duration-200">
+                      {occupancyCount === 0 ? (
+                        <div className="text-left text-xs text-muted-main italic font-semibold py-2">
+                          Empty
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5 pt-2">
+                          <label className="block text-[8px] font-extrabold uppercase tracking-widest text-muted-main mb-1">Room Occupants</label>
+                          {roomTenants.map((resident) => (
+                            <button
+                              key={resident.id}
+                              onClick={() => {
+                                setSelectedLedgerStudentId(resident.id);
+                                setActiveTab("payments");
+                              }}
+                              className="w-full px-4 py-2.5 bg-card-main hover:bg-primary-main hover:text-white border border-border-main/55 hover:border-primary-main rounded-xl flex items-center justify-between text-left transition-all duration-200 cursor-pointer text-xs font-bold text-text-main shadow-sm group"
+                            >
+                              <span>{resident.name}</span>
+                              <span className="text-[9px] font-semibold text-muted-main group-hover:text-white/80 transition-colors">View Ledger →</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    );
+  };
+
   // 5. Food Menu tab
   const renderFoodTab = () => {
     const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -1415,16 +1741,23 @@ Thank you.`;
                 </div>
 
                 <button 
-                  onClick={() => {
+                  onClick={async () => {
                     const b = prompt("Breakfast Menu:", menu.breakfast);
                     const l = prompt("Lunch Menu:", menu.lunch);
                     const d = prompt("Dinner Menu:", menu.dinner);
                     const sp = prompt("Weekend Treat (Optional):", menu.special);
                     
                     const newDayMenu = { breakfast: b || menu.breakfast, lunch: l || menu.lunch, dinner: d || menu.dinner, special: sp || menu.special };
-                    const updatedMenu = { ...foodMenu, [day]: newDayMenu };
-                    syncCustomCollection("mqboyspg_food_menu", updatedMenu, setFoodMenu);
-                    showToast(`Updated menu for ${day.toUpperCase()}`, "success");
+                    try {
+                      setSaving(true);
+                      await dbService.updateFoodMenu(day, newDayMenu);
+                      await loadAllData();
+                      showToast(`Updated menu for ${day.toUpperCase()}`, "success");
+                    } catch (err: any) {
+                      showToast(err.message || "Failed to update food menu", "error");
+                    } finally {
+                      setSaving(false);
+                    }
                   }}
                   className="w-full py-2 border border-border-main hover:border-primary-main text-[10px] font-bold uppercase rounded-xl transition-all cursor-pointer text-center"
                 >
@@ -1461,6 +1794,18 @@ Thank you.`;
 
       const generateBillForMonth = async (monthNum: number) => {
         if (!selectedStudent) return;
+        
+        // Prevent generation before the joining date
+        if (selectedStudent.joiningDate) {
+          const [joinYr, joinMon] = selectedStudent.joiningDate.split("-").map(Number);
+          if (joinYr && joinMon) {
+            if (selectedLedgerYear < joinYr || (selectedLedgerYear === joinYr && monthNum < joinMon)) {
+              showToast("Cannot generate invoice for month before joining date.", "error");
+              return;
+            }
+          }
+        }
+
         const defaultRent = 8500;
         if (!confirm(`Generate monthly rent invoice of ₹${defaultRent} for ${new Date(0, monthNum-1).toLocaleString("en", { month: "long" })} ${selectedLedgerYear}?`)) return;
         setSaving(true);
@@ -1565,11 +1910,38 @@ Thank you.`;
                 const monthName = new Date(0, idx).toLocaleString("en", { month: "long" });
                 const payRecord = studentPaymentsForYear.find(p => p.billingMonth === monthNum);
                 
+                // Determine if this month is before the student's joining date
+                let isBeforeJoining = false;
+                if (selectedStudent && selectedStudent.joiningDate) {
+                  const [joinYr, joinMon] = selectedStudent.joiningDate.split("-").map(Number);
+                  if (joinYr && joinMon) {
+                    if (selectedLedgerYear < joinYr) {
+                      isBeforeJoining = true;
+                    } else if (selectedLedgerYear === joinYr && monthNum < joinMon) {
+                      isBeforeJoining = true;
+                    }
+                  } else {
+                    const jDate = new Date(selectedStudent.joiningDate);
+                    if (!isNaN(jDate.getTime())) {
+                      const joinYrAlt = jDate.getFullYear();
+                      const joinMonAlt = jDate.getMonth() + 1;
+                      if (selectedLedgerYear < joinYrAlt) {
+                        isBeforeJoining = true;
+                      } else if (selectedLedgerYear === joinYrAlt && monthNum < joinMonAlt) {
+                        isBeforeJoining = true;
+                      }
+                    }
+                  }
+                }
+
                 // Color codes
                 let statusColor = "bg-slate-50/50 dark:bg-slate-900/30 text-muted-main border border-border-main/50";
                 let statusLabel = "Not Generated";
                 
-                if (payRecord) {
+                if (isBeforeJoining) {
+                  statusColor = "bg-slate-100/30 dark:bg-slate-900/10 text-muted-main/40 border border-border-main/20 cursor-not-allowed opacity-50";
+                  statusLabel = "Before Joining";
+                } else if (payRecord) {
                   const balance = payRecord.amountDue - payRecord.amountPaid;
                   if (payRecord.amountPaid >= payRecord.amountDue && payRecord.amountDue > 0) {
                     statusColor = "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 border border-emerald-100 dark:border-emerald-900/30";
@@ -1587,7 +1959,9 @@ Thank you.`;
                   <button
                     key={monthNum}
                     type="button"
+                    disabled={isBeforeJoining}
                     onClick={() => {
+                      if (isBeforeJoining) return;
                       if (payRecord) {
                         setActiveEditPayment({
                           id: payRecord.id,
@@ -1603,7 +1977,11 @@ Thank you.`;
                         generateBillForMonth(monthNum);
                       }
                     }}
-                    className={`p-3.5 rounded-2xl flex flex-col items-center justify-center text-center cursor-pointer transition-all hover:scale-[1.02] hover:shadow-sm ${statusColor}`}
+                    className={`p-3.5 rounded-2xl flex flex-col items-center justify-center text-center transition-all ${
+                      isBeforeJoining 
+                        ? statusColor 
+                        : `cursor-pointer hover:scale-[1.02] hover:shadow-sm ${statusColor}`
+                    }`}
                   >
                     <span className="font-poppins font-black text-xs">{monthName}</span>
                     <span className="text-[8px] font-extrabold uppercase mt-1 tracking-wider opacity-90">{statusLabel}</span>
@@ -2198,6 +2576,8 @@ Thank you.`;
       case "bookings": return renderBookings();
       case "rooms": return renderRoomsGrid();
       case "tenants": return renderTenants();
+      case "inactive": return renderInactiveTenants();
+      case "room_directory": return renderRoomDirectory();
       case "food": return renderFoodTab();
       case "payments": return renderPaymentsTab();
       case "gallery": return renderGalleryTab();
@@ -2250,6 +2630,8 @@ Thank you.`;
               { id: "bookings", label: "Bookings", icon: BookOpen },
               { id: "rooms", label: "Rooms", icon: Bed },
               { id: "tenants", label: "Tenants", icon: Users },
+              { id: "inactive", label: "Inactive", icon: UserMinus },
+              { id: "room_directory", label: "Room Directory", icon: FolderOpen },
               { id: "food", label: "Food Menu", icon: Utensils },
               { id: "payments", label: "Payments", icon: CreditCard },
               { id: "gallery", label: "Gallery", icon: ImageIcon },
@@ -2697,6 +3079,270 @@ Thank you.`;
           </div>
         </div>
       )}
+
+      {/* Modal 3.5: Reassign / Assign Room to Tenant */}
+      {reassignTenantId && (() => {
+        const student = tenants.find(t => t.id === reassignTenantId);
+        if (!student) return null;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-card-main border border-border-main rounded-3xl p-6.5 max-w-xl w-full max-h-[90vh] overflow-y-auto space-y-5 shadow-2xl relative animate-in zoom-in-95 duration-200">
+              <button 
+                onClick={() => {
+                  setReassignTenantId(null);
+                  setReassignSelectedRoom(null);
+                }} 
+                className="absolute top-4 right-4 text-muted-main hover:text-text-main transition-colors animate-none"
+              >
+                <X size={18} />
+              </button>
+              <h3 className="text-xl font-poppins font-black text-text-main flex items-center gap-2">
+                <Building className="text-primary-main" size={20} /> Assign Room to {student.name}
+              </h3>
+              
+              {!reassignSelectedRoom ? (
+                <>
+                  <p className="text-xs text-muted-main">
+                    Select a physical room from the available vacant rooms below to check in this resident student.
+                  </p>
+
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-main">Search Room (Number / Type / AC)</label>
+                    <div className="relative">
+                      <input 
+                        type="text" 
+                        value={reassignRoomSearch} 
+                        onChange={(e) => setReassignRoomSearch(e.target.value)} 
+                        placeholder="Type to filter rooms (e.g. 101, double, ac)..." 
+                        className="w-full px-3 py-2 bg-bg-main border border-border-main rounded-xl text-xs pr-8 focus:outline-none focus:ring-1 focus:ring-primary-main text-text-main"
+                      />
+                      <Search size={14} className="absolute right-3 top-3 text-muted-main" />
+                    </div>
+                  </div>
+
+                  <div className="border border-border-main/45 rounded-2xl max-h-72 overflow-y-auto p-3 bg-bg-main/50 space-y-4">
+                    {(() => {
+                      const roomCategories = [
+                        { id: "double-ac", name: "Double Sharing (AC)", roomType: "double", acType: "ac" },
+                        { id: "double-non_ac", name: "Double Sharing (Non-AC)", roomType: "double", acType: "non_ac" },
+                        { id: "triple-ac", name: "Triple Sharing (AC)", roomType: "triple", acType: "ac" },
+                        { id: "triple-non_ac", name: "Triple Sharing (Non-AC)", roomType: "triple", acType: "non_ac" },
+                        { id: "four-ac", name: "Four Sharing (AC)", roomType: "dormitory", acType: "ac" },
+                        { id: "four-non_ac", name: "Four Sharing (Non-AC)", roomType: "dormitory", acType: "non_ac" }
+                      ];
+
+                      const totalMatching = physicalRooms.filter(r => {
+                        if (!r.isActive || r.vacancies <= 0) return false;
+                        if (!reassignRoomSearch) return true;
+                        const s = reassignRoomSearch.toLowerCase();
+                        return r.roomNumber.toLowerCase().includes(s);
+                      }).length;
+
+                      if (totalMatching === 0) {
+                        return <div className="text-center py-4 text-[10px] text-muted-main font-semibold">No available rooms match your filter criteria.</div>;
+                      }
+
+                      return roomCategories.map(cat => {
+                        const roomsInCat = physicalRooms.filter(r => {
+                          if (!r.isActive || r.vacancies <= 0) return false;
+                          if (r.roomType !== cat.roomType || r.acType !== cat.acType) return false;
+                          if (!reassignRoomSearch) return true;
+                          const s = reassignRoomSearch.toLowerCase();
+                          return r.roomNumber.toLowerCase().includes(s);
+                        });
+
+                        if (roomsInCat.length === 0) return null;
+
+                        return (
+                          <div key={cat.id} className="space-y-2">
+                            <div className="flex justify-between items-center border-b border-border-main/30 pb-1 px-1">
+                              <span className="text-[9px] font-black uppercase tracking-wider text-primary-main">{cat.name}</span>
+                              <span className="text-[8px] font-extrabold text-muted-main uppercase">{roomsInCat.length} Available</span>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {roomsInCat.map(r => (
+                                <button
+                                  key={r.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setReassignSelectedRoom(r);
+                                    setReassignAmountDue(r.monthlyRent);
+                                    setReassignAmountPaid(0);
+                                    setReassignPaymentStatus("pending");
+                                    setReassignNotes("Initial room assignment check-in invoice.");
+                                  }}
+                                  className="p-2.5 rounded-xl border border-border-main/55 hover:border-primary-main hover:bg-primary-main/5 bg-card-main flex items-center justify-between text-left transition-all cursor-pointer text-text-main animate-none"
+                                >
+                                  <div>
+                                    <span className="font-poppins font-black text-xs text-text-main">Room {r.roomNumber}</span>
+                                    <span className="ml-1.5 text-[8px] font-extrabold uppercase px-1 py-0.5 rounded bg-muted-main/10 text-muted-main">Floor {r.floor}</span>
+                                  </div>
+                                  <div className="text-right text-[9px]">
+                                    <div className="text-text-main font-bold font-poppins">₹{r.monthlyRent}/mo</div>
+                                    <div className="text-success-main font-bold mt-0.5">{r.vacancies} vacant</div>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="p-4 bg-primary-main/5 border border-primary-main/30 rounded-2xl space-y-3 animate-in fade-in duration-200">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <h4 className="font-poppins font-bold text-sm text-text-main">Selected Room Summary</h4>
+                        <p className="text-[10px] text-muted-main font-semibold uppercase">{reassignSelectedRoom.roomType} Sharing ({reassignSelectedRoom.acType?.toUpperCase()}) • Floor {reassignSelectedRoom.floor}</p>
+                      </div>
+                      <span className="px-2 py-0.5 text-[9px] font-extrabold uppercase rounded-full bg-emerald-100 text-emerald-600 border border-emerald-250">
+                        Available (Room {reassignSelectedRoom.roomNumber})
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-[10px] uppercase text-muted-main pt-2 border-t border-border-main/40">
+                      <div>
+                        <span className="block text-[8px] font-bold text-muted-main">Occupancy status</span>
+                        <strong className="text-text-main text-xs">{reassignSelectedRoom.currentOccupancy} / {reassignSelectedRoom.maxOccupancy} Beds</strong>
+                      </div>
+                      <div>
+                        <span className="block text-[8px] font-bold text-muted-main">Monthly Rent</span>
+                        <strong className="text-primary-main text-xs font-poppins">₹{reassignSelectedRoom.monthlyRent.toLocaleString("en-IN")}/mo</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <h5 className="font-poppins font-bold text-xs text-text-main flex items-center gap-1.5 pb-2 border-b border-border-main/40">
+                      <CreditCard size={14} className="text-primary-main" /> Initial Payment Settings
+                    </h5>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-[9px] font-bold uppercase tracking-wider text-muted-main">Billing Month</label>
+                        <select 
+                          value={reassignBillingMonth}
+                          onChange={(e) => setReassignBillingMonth(Number(e.target.value))}
+                          className="w-full px-3 py-2 bg-bg-main border border-border-main/70 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-primary-main text-text-main"
+                        >
+                          {Array.from({ length: 12 }, (_, idx) => (
+                            <option key={idx + 1} value={idx + 1}>
+                              {new Date(0, idx).toLocaleString("en", { month: "long" })}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-[9px] font-bold uppercase tracking-wider text-muted-main">Billing Year</label>
+                        <select 
+                          value={reassignBillingYear}
+                          onChange={(e) => setReassignBillingYear(Number(e.target.value))}
+                          className="w-full px-3 py-2 bg-bg-main border border-border-main/70 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-primary-main text-text-main"
+                        >
+                          {[2025, 2026, 2027].map(yr => (
+                            <option key={yr} value={yr}>{yr}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-[9px] font-bold uppercase tracking-wider text-muted-main">Amount Due (₹)</label>
+                        <input 
+                          type="number"
+                          value={reassignAmountDue}
+                          onChange={(e) => setReassignAmountDue(Number(e.target.value))}
+                          className="w-full px-3 py-2 bg-bg-main border border-border-main/70 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-primary-main text-text-main font-semibold"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-[9px] font-bold uppercase tracking-wider text-muted-main">Amount Paid (₹)</label>
+                        <input 
+                          type="number"
+                          value={reassignAmountPaid}
+                          onChange={(e) => setReassignAmountPaid(Number(e.target.value))}
+                          className="w-full px-3 py-2 bg-bg-main border border-border-main/70 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-primary-main text-text-main font-semibold"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-[9px] font-bold uppercase tracking-wider text-muted-main">Due Date</label>
+                        <input 
+                          type="date"
+                          value={reassignDueDate}
+                          onChange={(e) => setReassignDueDate(e.target.value)}
+                          className="w-full px-3 py-2 bg-bg-main border border-border-main/70 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-primary-main text-text-main"
+                        />
+                      </div>
+                      {reassignAmountPaid > 0 ? (
+                        <div className="space-y-1 animate-in slide-in-from-top-2 duration-200">
+                          <label className="block text-[9px] font-bold uppercase tracking-wider text-muted-main">Payment Date</label>
+                          <input 
+                            type="date"
+                            value={reassignPaymentDate}
+                            onChange={(e) => setReassignPaymentDate(e.target.value)}
+                            className="w-full px-3 py-2 bg-bg-main border border-border-main/70 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-primary-main text-text-main"
+                          />
+                        </div>
+                      ) : (
+                        <div className="space-y-1">
+                          <label className="block text-[9px] font-bold uppercase tracking-wider text-muted-main">Status Indicator</label>
+                          <div className="px-3 py-2.5 bg-bg-main/60 border border-border-main/40 rounded-xl text-[10px] text-amber-500 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                            Auto Pending
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-[9px] font-bold uppercase tracking-wider text-muted-main">Notes</label>
+                      <textarea
+                        rows={2}
+                        value={reassignNotes}
+                        onChange={(e) => setReassignNotes(e.target.value)}
+                        className="w-full px-3 py-2 bg-bg-main border border-border-main/70 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-primary-main text-text-main resize-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex gap-3 pt-2">
+                    <button 
+                      type="button"
+                      onClick={() => setReassignSelectedRoom(null)}
+                      className="flex-1 py-2.5 border border-border-main text-text-main text-xs font-bold uppercase rounded-xl transition-all hover:bg-bg-main cursor-pointer"
+                    >
+                      Change Room
+                    </button>
+                    <button 
+                      type="button"
+                      onClick={() => assignRoomToTenant(student.id, reassignSelectedRoom, {
+                        billingMonth: reassignBillingMonth,
+                        billingYear: reassignBillingYear,
+                        dueDate: reassignDueDate,
+                        paymentDate: reassignPaymentDate,
+                        amountDue: reassignAmountDue,
+                        amountPaid: reassignAmountPaid,
+                        notes: reassignNotes
+                      })}
+                      className="flex-1 py-2.5 bg-primary-main hover:bg-primary-hover text-white text-xs font-bold uppercase rounded-xl transition-all shadow-md cursor-pointer"
+                    >
+                      Confirm Assignment
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Modal 4: Add Student (Overhauled Premium Add Student Experience) */}
       {showAddTenantModal && (

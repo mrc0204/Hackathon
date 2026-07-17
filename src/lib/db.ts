@@ -921,7 +921,7 @@ export const dbService = {
       const guardianName = tenant.guardianName || "Warden Rajesh Kumar";
 
       // 1. Update students table
-      await client
+      const { error: updateError } = await client
         .from("students")
         .update({
           name: tenant.name,
@@ -933,30 +933,47 @@ export const dbService = {
           joining_date: tenant.joiningDate
         })
         .eq("id", id);
+      if (updateError) {
+        console.error("updateTenant student update error:", updateError);
+        throw new Error("Failed to update student: " + updateError.message);
+      }
 
       // 2. Check room changes
-      const { data: activeAssign } = await client
+      const { data: activeAssign, error: activeAssignError } = await client
         .from("current_students_with_room")
         .select("room_number")
         .eq("student_id", id)
         .maybeSingle();
 
+      if (activeAssignError) {
+        console.error("updateTenant active assignment query error:", activeAssignError);
+      }
+
       if (!activeAssign || activeAssign.room_number !== tenant.roomNumber) {
         // Resolve new room number
-        const { data: newRoom } = await client
+        const { data: newRoom, error: roomError } = await client
           .from("rooms")
           .select("id")
           .eq("room_number", tenant.roomNumber)
           .maybeSingle();
 
+        if (roomError) {
+          console.error("updateTenant room query error:", roomError);
+          throw new Error("Failed to query room details: " + roomError.message);
+        }
+
         if (newRoom) {
           // Transfer to new room
-          await client.rpc("transfer_student_room", {
+          const { error: transferError } = await client.rpc("transfer_student_room", {
             p_student_id: id,
             p_new_room_id: newRoom.id,
             p_transfer_date: new Date().toISOString().split("T")[0],
             p_reason: "admin_transfer"
           });
+          if (transferError) {
+            console.error("updateTenant room transfer error:", transferError);
+            throw new Error("Failed to assign room: " + transferError.message);
+          }
         }
       }
       return;
@@ -1221,6 +1238,76 @@ export const dbService = {
       return sessionStorage.getItem("mqboyspg_admin_logged_in") === "true";
     }
     return false;
+  },
+
+  async getFoodMenu(): Promise<any> {
+    const defaultMenu = {
+      monday: { breakfast: "Aloo Paratha & Tea", lunch: "Dal Fry, Roti & Rice", dinner: "Veg Pulao & Curry", special: "Fresh Fruits" },
+      tuesday: { breakfast: "Poha & Sprouts", lunch: "Kadi Chawal & Salad", dinner: "Paneer Masala & Paratha", special: "Green Salad" },
+      wednesday: { breakfast: "Idli Sambar", lunch: "Rajma Chawal", dinner: "Mix Veg & Butter Roti", special: "Butter Milk" },
+      thursday: { breakfast: "Bread Butter Jam", lunch: "Chole Bhature", dinner: "Dal Makhani & Naan", special: "Boiled Eggs" },
+      friday: { breakfast: "Puri Sabzi", lunch: "Aloo Gobhi & Paratha", dinner: "Dum Aloo & Rice", special: "Cold Drink" },
+      saturday: { breakfast: "Uttapam & Chutney", lunch: "Khichdi & Papad", dinner: "Matar Paneer & Roti", special: "Kheer Dessert" },
+      sunday: { breakfast: "Stuffed Gobhi Paratha", lunch: "Veg Biryani & Raita", dinner: "Shahi Paneer & Garlic Naan", special: "Chef's Double Feast" }
+    };
+
+    if (this.isSupabaseActive()) {
+      const client = supabase!;
+      const { data, error } = await client.from("food_menu").select("*");
+      if (error) {
+        console.error("Failed to fetch food menu from Supabase:", error);
+        return getLocalStorage("mqboyspg_food_menu", defaultMenu);
+      }
+      if (data && data.length > 0) {
+        const menuRecord: any = {};
+        data.forEach(item => {
+          menuRecord[item.day] = {
+            breakfast: item.breakfast || "",
+            lunch: item.lunch || "",
+            dinner: item.dinner || "",
+            special: item.special || ""
+          };
+        });
+        // Backfill any missing days
+        const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+        days.forEach(day => {
+          if (!menuRecord[day]) {
+            menuRecord[day] = (defaultMenu as any)[day];
+          }
+        });
+        return menuRecord;
+      }
+    }
+    return getLocalStorage("mqboyspg_food_menu", defaultMenu);
+  },
+
+  async updateFoodMenu(day: string, menu: any): Promise<void> {
+    if (this.isSupabaseActive()) {
+      const client = supabase!;
+      const { error } = await client.from("food_menu").upsert({
+        day: day.toLowerCase(),
+        breakfast: menu.breakfast,
+        lunch: menu.lunch,
+        dinner: menu.dinner,
+        special: menu.special
+      });
+      if (error) {
+        throw new Error("Failed to update food menu in database: " + error.message);
+      }
+      return;
+    }
+    const defaultMenu = {
+      monday: { breakfast: "Aloo Paratha & Tea", lunch: "Dal Fry, Roti & Rice", dinner: "Veg Pulao & Curry", special: "Fresh Fruits" },
+      tuesday: { breakfast: "Poha & Sprouts", lunch: "Kadi Chawal & Salad", dinner: "Paneer Masala & Paratha", special: "Green Salad" },
+      wednesday: { breakfast: "Idli Sambar", lunch: "Rajma Chawal", dinner: "Mix Veg & Butter Roti", special: "Butter Milk" },
+      thursday: { breakfast: "Bread Butter Jam", lunch: "Chole Bhature", dinner: "Dal Makhani & Naan", special: "Boiled Eggs" },
+      friday: { breakfast: "Puri Sabzi", lunch: "Aloo Gobhi & Paratha", dinner: "Dum Aloo & Rice", special: "Cold Drink" },
+      saturday: { breakfast: "Uttapam & Chutney", lunch: "Khichdi & Papad", dinner: "Matar Paneer & Roti", special: "Kheer Dessert" },
+      sunday: { breakfast: "Stuffed Gobhi Paratha", lunch: "Veg Biryani & Raita", dinner: "Shahi Paneer & Garlic Naan", special: "Chef's Double Feast" }
+    };
+    const current = getLocalStorage("mqboyspg_food_menu", defaultMenu);
+    current[day] = menu;
+    localStorage.setItem("mqboyspg_food_menu", JSON.stringify(current));
   },
 
   // Seed Initial Setup (creates dynamic physical rooms in rooms table if it is completely empty)

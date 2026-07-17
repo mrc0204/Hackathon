@@ -23,7 +23,7 @@ export default function Navbar() {
       setScrolled(window.scrollY > 20);
 
       // Determine active section based on scroll position
-      const sections = ["home", "facilities", "gallery", "rooms", "testimonials", "faq", "contact"];
+      const sections = ["home", "facilities", "gallery", "rooms", "testimonials", "ai-assistant", "contact"];
       const scrollPosition = window.scrollY + 100;
 
       for (const section of sections) {
@@ -61,7 +61,7 @@ export default function Navbar() {
     { name: "Rooms", href: "#rooms" },
     { name: "Testimonials", href: "#testimonials" },
     { name: "Contact", href: "#contact" },
-    { name: "FAQ", href: "#faq" },
+    { name: "AI Assistant", href: "#ai-assistant" },
   ];
 
   return (

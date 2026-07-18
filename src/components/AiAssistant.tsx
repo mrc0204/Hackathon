@@ -21,20 +21,23 @@ export default function AiAssistant() {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatContainerRef = useRef<HTMLDivElement>(null);
 
   const suggestedQuestions = [
-    "Today's Menu",
+    "Monday's Menu",
     "Available Rooms",
     "Facilities Offered",
     "Visitor Timings",
     "Contact Details"
   ];
 
-  // Auto-scroll to the bottom when messages or loading state changes (only scroll after interaction)
+  // Auto-scroll to the bottom when messages or loading state changes (scroll inside container only)
   useEffect(() => {
-    if (messages.length > 1 || loading) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (chatContainerRef.current && (messages.length > 1 || loading)) {
+      chatContainerRef.current.scrollTo({
+        top: chatContainerRef.current.scrollHeight,
+        behavior: "smooth"
+      });
     }
   }, [messages, loading]);
 
@@ -104,7 +107,7 @@ export default function AiAssistant() {
   };
 
   return (
-    <section id="ai-assistant" className="py-24 bg-bg-main relative overflow-hidden">
+    <section id="ai-assistant" className="py-24 bg-bg-main relative overflow-hidden scroll-mt-20">
       {/* Decorative background gradients */}
       <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full bg-primary-main/5 dark:bg-primary-main/2 blur-3xl pointer-events-none" />
       <div className="absolute bottom-1/4 right-1/4 translate-x-1/2 translate-y-1/2 w-[500px] h-[500px] rounded-full bg-secondary-main/5 dark:bg-secondary-main/2 blur-3xl pointer-events-none" />
@@ -152,7 +155,7 @@ export default function AiAssistant() {
           </div>
 
           {/* Chat Stream Area */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-bg-main/10 flex flex-col">
+          <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-6 space-y-4 bg-bg-main/10 flex flex-col">
             <AnimatePresence initial={false}>
               {messages.map((msg) => {
                 const isBot = msg.role === "model";
@@ -213,7 +216,6 @@ export default function AiAssistant() {
                 </motion.div>
               )}
             </AnimatePresence>
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Suggested Questions Section */}

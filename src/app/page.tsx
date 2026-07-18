@@ -127,11 +127,11 @@ export default function Home() {
             {/* Testimonials Section */}
             <Testimonials />
 
-            {/* Contact Section */}
-            <Contact contact={contact} />
-
             {/* AI Assistant Section */}
             <AiAssistant />
+
+            {/* Contact Section */}
+            <Contact contact={contact} />
           </main>
 
           {/* Footer Navigation */}

@@ -932,6 +932,44 @@ export default function AdminDashboard() {
     const activeStudentCount = tenants.length;
     const pendingPaymentsCount = payments.filter(p => p.status !== "Paid").length;
 
+    // Calculate last 6 months data dynamically
+    const monthsList = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const now = new Date();
+    const last6Months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      last6Months.push({
+        name: monthsList[d.getMonth()],
+        monthNum: d.getMonth() + 1,
+        year: d.getFullYear()
+      });
+    }
+
+    const last6MonthsData = last6Months.map(m => {
+      const monthPayments = payments.filter(p => {
+        const isMatch = (p.billingMonth === m.monthNum && p.billingYear === m.year) ||
+                        (p.paidDate && new Date(p.paidDate).getMonth() + 1 === m.monthNum && new Date(p.paidDate).getFullYear() === m.year);
+        return isMatch && (p.status === "Paid" || (p.amountPaid && p.amountPaid > 0));
+      });
+      const total = monthPayments.reduce((acc, p) => acc + (p.amountPaid || p.amount || 0), 0);
+      return {
+        name: m.name,
+        value: total
+      };
+    });
+
+    const maxVal = Math.max(...last6MonthsData.map(d => d.value), 10000);
+    const points = last6MonthsData.map((d, i) => ({
+      x: i * 100,
+      y: 170 - (d.value / maxVal) * 140,
+      value: d.value,
+      name: d.name
+    }));
+
+    const lineD = points.map((p, i) => (i === 0 ? `M ${p.x} ${p.y}` : `L ${p.x} ${p.y}`)).join(" ");
+    const areaD = `${lineD} L 500 200 L 0 200 Z`;
+    const lastPoint = points[5];
+
     const stats = [
       { title: "Total Beds", value: totalBeds, change: "+5% vs last month", isUp: true, spark: [10, 15, 8, 25, 20, 30] },
       { title: "Occupied Beds", value: occupiedBeds, change: `${Math.round((occupiedBeds / totalBeds) * 100)}% Occupancy`, isUp: true, spark: [30, 45, 60, 55, 62, 70] },
@@ -1012,11 +1050,11 @@ export default function AdminDashboard() {
 
                 {/* Path line */}
                 <path 
-                  d="M 0 170 Q 100 130 200 110 T 400 60 T 500 40 L 500 200 L 0 200 Z" 
+                  d={areaD} 
                   fill="url(#chartGrad)" 
                 />
                 <path 
-                  d="M 0 170 Q 100 130 200 110 T 400 60 T 500 40" 
+                  d={lineD} 
                   fill="none" 
                   stroke="currentColor" 
                   strokeWidth="3.5" 
@@ -1024,18 +1062,35 @@ export default function AdminDashboard() {
                 />
 
                 {/* Graph Dots */}
-                <circle cx="200" cy="110" r="5" fill="var(--secondary)" stroke="var(--card)" strokeWidth="2" />
-                <circle cx="400" cy="60" r="5" fill="var(--secondary)" stroke="var(--card)" strokeWidth="2" />
-                <circle cx="500" cy="40" r="5" fill="var(--primary)" stroke="var(--card)" strokeWidth="2" />
+                {points.map((p, i) => (
+                  <circle 
+                    key={i} 
+                    cx={p.x} 
+                    cy={p.y} 
+                    r="5" 
+                    fill="var(--secondary)" 
+                    stroke="var(--card)" 
+                    strokeWidth="2" 
+                  />
+                ))}
               </svg>
               {/* Tooltip marker */}
-              <div className="absolute top-6 left-[180px] bg-slate-950 text-white text-[9px] font-bold p-1.5 rounded-lg opacity-85 shadow">
-                June: ₹51,000
+              <div 
+                className="absolute bg-slate-950 text-white text-[9px] font-bold p-1.5 rounded-lg opacity-85 shadow"
+                style={{ 
+                  top: `${(lastPoint.y / 200) * 100}%`, 
+                  left: `${(lastPoint.x / 500) * 100}%`,
+                  transform: "translate(-50%, -125%)" 
+                }}
+              >
+                {lastPoint.name}: ₹{lastPoint.value.toLocaleString("en-IN")}
               </div>
             </div>
             {/* Legend months */}
             <div className="flex justify-between items-center text-[9px] font-bold text-muted-main uppercase tracking-wider px-2">
-              <span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span>
+              {last6MonthsData.map((d, i) => (
+                <span key={i}>{d.name}</span>
+              ))}
             </div>
           </div>
 

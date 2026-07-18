@@ -908,6 +908,15 @@ export const dbService = {
         mockDb.setStorageItem("pgos_payments", [newPay, ...payments]);
       }
 
+      // Automatically register user credentials in mock db
+      if (newStudent.email) {
+        const allResidents = getLocalStorage<any[]>("pgos_resident_users", []);
+        if (!allResidents.some((u: any) => u.email.toLowerCase() === newStudent.email.toLowerCase())) {
+          allResidents.push({ email: newStudent.email, password: "12345678" });
+          localStorage.setItem("pgos_resident_users", JSON.stringify(allResidents));
+        }
+      }
+
       mockDb.setStorageItem("pgos_tenants", [newStudent, ...allTenants]);
       return newStudent;
     }
@@ -1225,11 +1234,12 @@ export const dbService = {
           if (sessionData) {
             try {
               const parsed = JSON.parse(sessionData);
-              if (parsed && parsed.user) return true;
+              if (parsed && parsed.user && parsed.user.email === "admin@pgos.com") return true;
             } catch (e) {}
           }
         }
       }
+      return false;
     }
     if (isFirebaseConfigured && auth) {
       const fauth = auth;
@@ -1239,6 +1249,307 @@ export const dbService = {
       return sessionStorage.getItem("pgos_admin_logged_in") === "true";
     }
     return false;
+  },
+
+  isResidentLoggedIn(): boolean {
+    if (this.isSupabaseActive()) {
+      if (isClient) {
+        const keys = Object.keys(sessionStorage);
+        const supabaseKey = keys.find(k => k.startsWith("sb-") && k.endsWith("-auth-token"));
+        if (supabaseKey) {
+          const sessionData = sessionStorage.getItem(supabaseKey);
+          if (sessionData) {
+            try {
+              const parsed = JSON.parse(sessionData);
+              if (parsed && parsed.user && parsed.user.email !== "admin@pgos.com") return true;
+            } catch (e) {}
+          }
+        }
+      }
+      return false;
+    }
+    if (isClient) {
+      return !!sessionStorage.getItem("pgos_resident_logged_in_email");
+    }
+    return false;
+  },
+
+  getResidentEmail(): string | null {
+    if (this.isSupabaseActive()) {
+      if (isClient) {
+        const keys = Object.keys(sessionStorage);
+        const supabaseKey = keys.find(k => k.startsWith("sb-") && k.endsWith("-auth-token"));
+        if (supabaseKey) {
+          const sessionData = sessionStorage.getItem(supabaseKey);
+          if (sessionData) {
+            try {
+              const parsed = JSON.parse(sessionData);
+              if (parsed && parsed.user) return parsed.user.email;
+            } catch (e) {}
+          }
+        }
+      }
+    }
+    if (isClient) {
+      return sessionStorage.getItem("pgos_resident_logged_in_email");
+    }
+    return null;
+  },
+
+  async loginResident(email: string, password: string): Promise<boolean> {
+    if (this.isSupabaseActive()) {
+      const client = supabase!;
+      try {
+        if (email === "admin@pgos.com") return false;
+
+        const { data, error } = await client.auth.signInWithPassword({
+          email,
+          password
+        });
+        if (error) throw error;
+        
+        const { data: student } = await client
+          .from("students")
+          .select("id")
+          .eq("email", email)
+          .eq("status", "active")
+          .maybeSingle();
+          
+        if (!student) {
+          await client.auth.signOut();
+          return false;
+        }
+        return true;
+      } catch (e) {
+        console.warn("Resident login failed:", e);
+        return false;
+      }
+    }
+    
+    const allResidents = getLocalStorage("pgos_resident_users", []);
+    const matched = allResidents.find((u: any) => u.email === email && u.password === password);
+    if (matched) {
+      if (isClient) sessionStorage.setItem("pgos_resident_logged_in_email", email);
+      return true;
+    }
+    return false;
+  },
+
+  async signupResident(email: string, password: string): Promise<{ success: boolean; error: string | null }> {
+    if (this.isSupabaseActive()) {
+      const client = supabase!;
+      try {
+        if (email === "admin@pgos.com") {
+          return { success: false, error: "Cannot sign up with administrative email." };
+        }
+        
+        const { data: student, error: studentError } = await client
+          .from("students")
+          .select("id")
+          .eq("email", email)
+          .eq("status", "active")
+          .maybeSingle();
+
+        if (studentError) throw studentError;
+        if (!student) {
+          return {
+            success: false,
+            error: "This email is not registered as an active resident. Please ask the administrator to register you first."
+          };
+        }
+
+        const { error: signupError } = await client.auth.signUp({
+          email,
+          password
+        });
+        if (signupError) throw signupError;
+
+        return { success: true, error: null };
+      } catch (e: any) {
+        return { success: false, error: e.message || "Sign up failed." };
+      }
+    }
+
+    const tenants = getLocalStorage("pgos_tenants", DEFAULT_TENANTS);
+    const existingTenant = tenants.find((t: any) => t.email.toLowerCase() === email.toLowerCase());
+    if (!existingTenant) {
+      return {
+        success: false,
+        error: "This email is not registered as an active resident in the system. Please ask the administrator to register you first."
+      };
+    }
+
+    const allResidents = getLocalStorage<any[]>("pgos_resident_users", []);
+    if (allResidents.some((u: any) => u.email.toLowerCase() === email.toLowerCase())) {
+      return { success: false, error: "Resident account already exists. Please log in." };
+    }
+
+    allResidents.push({ email, password });
+    if (isClient) localStorage.setItem("pgos_resident_users", JSON.stringify(allResidents));
+    return { success: true, error: null };
+  },
+
+  async logoutResident(): Promise<void> {
+    if (this.isSupabaseActive()) {
+      const client = supabase!;
+      await client.auth.signOut().catch(err => console.error("Supabase signOut error:", err));
+    }
+    if (isClient) sessionStorage.removeItem("pgos_resident_logged_in_email");
+  },
+
+  async getResidentPortalData(email: string): Promise<any> {
+    if (this.isSupabaseActive()) {
+      const client = supabase!;
+      
+      const { data: student, error: studentError } = await client
+        .from("students")
+        .select("*")
+        .eq("email", email)
+        .eq("status", "active")
+        .maybeSingle();
+        
+      if (studentError) throw studentError;
+      if (!student) return null;
+
+      let roomDetails = null;
+      const { data: roomInfo } = await client
+        .from("current_students_with_room")
+        .select("*")
+        .eq("student_id", student.id)
+        .maybeSingle();
+
+      if (roomInfo) {
+        const { data: room } = await client
+          .from("rooms")
+          .select("*")
+          .eq("id", roomInfo.room_id)
+          .maybeSingle();
+          
+        if (room) {
+          roomDetails = {
+            roomNumber: room.room_number,
+            floor: room.floor,
+            roomType: room.room_type,
+            acType: room.ac_type,
+            monthlyRent: Number(room.monthly_rent_per_head),
+            maxOccupancy: room.max_occupancy
+          };
+        }
+      }
+
+      const { data: rawPayments } = await client
+        .from("payments")
+        .select("*")
+        .eq("student_id", student.id);
+        
+      const payments = (rawPayments || []).map(p => {
+        let capStatus = "Pending";
+        if (p.status === "paid") capStatus = "Paid";
+        else if (p.status === "overdue") capStatus = "Overdue";
+        else if (p.status === "partial") capStatus = "Pending";
+
+        return {
+          id: p.id,
+          studentId: p.student_id,
+          tenantName: student.name,
+          roomNumber: roomInfo ? roomInfo.room_number : "Unassigned",
+          amount: Number(p.amount_due),
+          dueDate: p.due_date,
+          status: capStatus,
+          paidDate: p.payment_date || "",
+          rawStatus: p.status,
+          amountDue: Number(p.amount_due),
+          amountPaid: Number(p.amount_paid),
+          billingYear: Number(p.billing_year),
+          billingMonth: Number(p.billing_month),
+          notes: p.notes
+        };
+      }).sort((a, b) => {
+        if (a.billingYear !== b.billingYear) return b.billingYear - a.billingYear;
+        return b.billingMonth - a.billingMonth;
+      });
+
+      let college = "IIT Delhi";
+      let guardianName = student.guardian_name || "Warden Rajesh Kumar";
+      if (student.guardian_name) {
+        if (student.guardian_name.includes(" | Guardian: ")) {
+          const parts = student.guardian_name.split(" | Guardian: ");
+          college = parts[0].startsWith("[College] ") ? parts[0].replace("[College] ", "") : parts[0];
+          guardianName = parts[1];
+        } else if (student.guardian_name.startsWith("[College] ")) {
+          college = student.guardian_name.replace("[College] ", "");
+          guardianName = "Warden Rajesh Kumar";
+        } else {
+          guardianName = student.guardian_name;
+        }
+      }
+
+      return {
+        personalDetails: {
+          id: student.id,
+          name: student.name,
+          phone: student.phone_no,
+          email: student.email || "",
+          college: college,
+          joiningDate: student.joining_date,
+          status: student.status,
+          guardianName: guardianName,
+          guardianPhone: student.guardian_number || ""
+        },
+        roomDetails,
+        payments
+      };
+    }
+
+    const tenants = getLocalStorage<any[]>("pgos_tenants", DEFAULT_TENANTS);
+    const tenant = tenants.find((t: any) => t.email.toLowerCase() === email.toLowerCase());
+    if (!tenant) return null;
+
+    const rooms = getLocalStorage<any[]>("pgos_rooms", DEFAULT_ROOMS);
+    const room = rooms.find((r: any) => r.roomNumber === tenant.roomNumber);
+    const roomDetails = room ? {
+      roomNumber: room.roomNumber,
+      floor: room.floor,
+      roomType: room.roomType,
+      acType: room.acType,
+      monthlyRent: room.monthlyRent,
+      maxOccupancy: room.maxOccupancy
+    } : null;
+
+    const allPayments = getLocalStorage<any[]>("pgos_payments", DEFAULT_PAYMENTS);
+    const payments = allPayments
+      .filter((p: any) => p.tenantName.toLowerCase() === tenant.name.toLowerCase())
+      .map((p: any) => ({
+        id: p.id,
+        tenantName: p.tenantName,
+        roomNumber: p.roomNumber,
+        amount: p.amount,
+        dueDate: p.dueDate,
+        status: p.status,
+        paidDate: p.paidDate,
+        amountDue: p.amount,
+        amountPaid: p.status === "Paid" ? p.amount : 0,
+        billingYear: Number(p.dueDate.split("-")[0]),
+        billingMonth: Number(p.dueDate.split("-")[1]),
+        notes: p.notes || "Rent payment invoice record."
+      }))
+      .sort((a, b) => b.dueDate.localeCompare(a.dueDate));
+
+    return {
+      personalDetails: {
+        id: tenant.id,
+        name: tenant.name,
+        phone: tenant.phone,
+        email: tenant.email,
+        college: tenant.college,
+        joiningDate: tenant.joiningDate,
+        status: tenant.status || "active",
+        guardianName: tenant.emergencyContact ? tenant.emergencyContact.split(" (")[0] : "Warden Rajesh Kumar",
+        guardianPhone: tenant.emergencyContact ? tenant.emergencyContact.match(/\(([^)]+)\)/)?.[1] || "" : ""
+      },
+      roomDetails,
+      payments
+    };
   },
 
   async getFoodMenu(): Promise<any> {

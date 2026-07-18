@@ -25,17 +25,22 @@ export default function Conversation({
   isTyping = false,
   isThinking = false
 }: ConversationProps) {
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Smooth scroll to bottom whenever messages or states change
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Smooth scroll inside container only, keeping parent window static
+    if (containerRef.current) {
+      containerRef.current.scrollTo({
+        top: containerRef.current.scrollHeight,
+        behavior: "smooth"
+      });
+    }
   }, [messages, isTyping, isThinking]);
 
   const isEmpty = messages.length === 0;
 
   return (
-    <div className="flex-1 overflow-y-auto px-5 py-6 space-y-6 scrollbar-thin">
+    <div ref={containerRef} className="flex-1 overflow-y-auto px-5 py-6 space-y-6 scrollbar-thin">
       {isEmpty ? (
         <div className="space-y-6 my-auto flex flex-col justify-center min-h-[60%]">
           <WelcomeCard />
@@ -55,8 +60,6 @@ export default function Conversation({
           {/* Reusable loaders prepared for future integration */}
           {isThinking && <SkeletonMessage />}
           {isTyping && <TypingIndicator />}
-          
-          <div ref={bottomRef} />
         </div>
       )}
     </div>

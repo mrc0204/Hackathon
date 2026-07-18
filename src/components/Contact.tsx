@@ -68,7 +68,7 @@ export default function Contact({ contact }: ContactProps) {
   };
 
   return (
-    <section id="contact" className="py-24 bg-bg-main relative overflow-hidden">
+    <section id="contact" className="py-24 bg-bg-main relative overflow-hidden scroll-mt-20">
       
       {/* Decorative Blob */}
       <div className="absolute top-0 left-0 w-96 h-96 rounded-full bg-primary-main/5 dark:bg-primary-main/2 blur-3xl pointer-events-none" />

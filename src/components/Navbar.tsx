@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { ShieldAlert, Home } from "lucide-react";
+import { ShieldAlert, Home, User, LogIn, X } from "lucide-react";
 import { motion, AnimatePresence, useScroll, useSpring } from "framer-motion";
 import ThemeToggle from "./ThemeToggle";
 
@@ -10,6 +10,7 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState("home");
+  const [showLoginModal, setShowLoginModal] = useState(false);
 
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -22,21 +23,24 @@ export default function Navbar() {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20);
 
-      // Determine active section based on scroll position
+      // Determine active section based on proximity to the viewport top (accounting for navbar height)
       const sections = ["home", "facilities", "gallery", "rooms", "testimonials", "ai-assistant", "contact"];
-      const scrollPosition = window.scrollY + 100;
+      let active = "home";
+      let minDistance = Infinity;
 
       for (const section of sections) {
         const el = document.getElementById(section);
         if (el) {
-          const top = el.offsetTop;
-          const height = el.offsetHeight;
-          if (scrollPosition >= top && scrollPosition < top + height) {
-            setActiveSection(section);
-            break;
+          const rect = el.getBoundingClientRect();
+          // Calculate distance from element top to bottom of navbar (approx 85px)
+          const distance = Math.abs(rect.top - 85);
+          if (distance < minDistance) {
+            minDistance = distance;
+            active = section;
           }
         }
       }
+      setActiveSection(active);
     };
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
@@ -60,8 +64,8 @@ export default function Navbar() {
     { name: "Gallery", href: "#gallery" },
     { name: "Rooms", href: "#rooms" },
     { name: "Testimonials", href: "#testimonials" },
-    { name: "Contact", href: "#contact" },
     { name: "AI Assistant", href: "#ai-assistant" },
+    { name: "Contact", href: "#contact" },
   ];
 
   return (
@@ -126,13 +130,13 @@ export default function Navbar() {
           {/* CTA & Controls on Right */}
           <div className="hidden md:flex items-center gap-5">
             <ThemeToggle />
-            <Link
-              href="/admin/login"
-              className="flex items-center gap-1.5 px-4 py-2 border border-border-main hover:border-primary-main rounded-full text-[13px] font-bold uppercase text-text-main transition-all duration-300 cursor-pointer"
+            <button
+              onClick={() => setShowLoginModal(true)}
+              className="flex items-center gap-1.5 px-4 py-2 border border-border-main hover:border-primary-main rounded-full text-[13px] font-bold uppercase text-text-main hover:text-primary-main transition-all duration-300 cursor-pointer"
             >
-              <ShieldAlert size={15} />
-              Admin
-            </Link>
+              <LogIn size={15} />
+              Login
+            </button>
             <a
               href="#rooms"
               onClick={(e) => handleScrollTo(e, "#rooms")}
@@ -189,14 +193,16 @@ export default function Navbar() {
             </div>
 
             <div className="border-t border-border-main pt-6 flex flex-col gap-4">
-              <Link
-                href="/admin/login"
-                onClick={() => setIsOpen(false)}
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  setShowLoginModal(true);
+                }}
                 className="flex items-center justify-center gap-2 w-full py-3 border border-border-main text-text-main hover:border-primary-main rounded-full text-xs font-bold uppercase cursor-pointer"
               >
-                <ShieldAlert size={15} />
-                Admin Dashboard
-              </Link>
+                <LogIn size={15} />
+                Portal Login
+              </button>
               <a
                 href="#rooms"
                 onClick={(e) => handleScrollTo(e, "#rooms")}
@@ -214,6 +220,70 @@ export default function Navbar() {
         style={{ scaleX }}
         className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-primary-main origin-left"
       />
+
+      {/* Login Type Selection Modal */}
+      <AnimatePresence>
+        {showLoginModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 15 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 15 }}
+              className="bg-card-main text-text-main border border-border-main rounded-3xl max-w-sm w-full p-8 shadow-2xl relative space-y-6"
+            >
+              {/* Close Button */}
+              <button
+                onClick={() => setShowLoginModal(false)}
+                className="absolute top-4 right-4 text-muted-main hover:text-text-main border border-border-main/50 p-1.5 rounded-full hover:bg-bg-main transition-colors cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+
+              <div className="text-center space-y-1">
+                <h3 className="text-lg font-black font-poppins">Select Portal</h3>
+                <p className="text-[11px] text-muted-main">Choose your account type to proceed to authentication</p>
+              </div>
+
+              <div className="flex flex-col gap-4">
+                {/* Resident Selection */}
+                <Link
+                  href="/resident/login"
+                  onClick={() => setShowLoginModal(false)}
+                  className="flex items-center gap-4 p-4 border border-border-main hover:border-primary-main rounded-2xl hover:bg-bg-main/50 transition-all duration-300 group"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-primary-main/10 text-primary-main flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+                    <User size={18} />
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-bold text-text-main font-poppins">Resident Portal</p>
+                    <p className="text-[10px] text-muted-main mt-0.5">View your room profile & pay rent bills</p>
+                  </div>
+                </Link>
+
+                {/* Admin Selection */}
+                <Link
+                  href="/admin/login"
+                  onClick={() => setShowLoginModal(false)}
+                  className="flex items-center gap-4 p-4 border border-border-main hover:border-primary-main rounded-2xl hover:bg-bg-main/50 transition-all duration-300 group"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-secondary-main/10 text-secondary-main flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+                    <ShieldAlert size={18} />
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-bold text-text-main font-poppins">Administrative Console</p>
+                    <p className="text-[10px] text-muted-main mt-0.5">Manage stays, rooms, payments & settings</p>
+                  </div>
+                </Link>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </nav>
   );
 }

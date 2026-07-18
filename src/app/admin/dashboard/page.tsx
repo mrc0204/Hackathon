@@ -61,10 +61,12 @@ import {
   Booking, 
   ContactInfo, 
   GalleryImage,
-  DEFAULT_CONTACT 
+  DEFAULT_CONTACT,
+  DEFAULT_ROOMS 
 } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import ThemeToggle from "@/components/ThemeToggle";
+import CopilotLauncher from "@/components/copilot/CopilotLauncher";
 
 // ==========================================
 // MOCK DATABASE DATA (LOCAL STORAGE PERSISTED)
@@ -104,7 +106,7 @@ const DEFAULT_REVIEWS = [
     role: "IIT Delhi Student",
     avatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=150&q=80",
     rating: 5,
-    comment: "MQBoysPG is by far the best accommodation in the university area. The rooms are clean, the Wi-Fi is super fast for my study sessions, and the food is just like home. Absolutely love the community here!",
+    comment: "PGOS is by far the best accommodation in the university area. The rooms are clean, the Wi-Fi is super fast for my study sessions, and the food is just like home. Absolutely love the community here!",
     status: "Approved"
   },
   {
@@ -418,13 +420,13 @@ export default function AdminDashboard() {
         const paymentsData = await dbService.getPayments();
         setPayments(paymentsData);
       } else {
-        setTenants(getLocalStorage("mqboyspg_tenants", DEFAULT_TENANTS));
-        setPayments(getLocalStorage("mqboyspg_payments", DEFAULT_PAYMENTS));
+        setTenants(getLocalStorage("pgos_tenants", DEFAULT_TENANTS));
+        setPayments(getLocalStorage("pgos_payments", DEFAULT_PAYMENTS));
       }
       
       const menuData = await dbService.getFoodMenu();
       setFoodMenu(menuData);
-      setReviews(getLocalStorage("mqboyspg_reviews", DEFAULT_REVIEWS));
+      setReviews(getLocalStorage("pgos_reviews", DEFAULT_REVIEWS));
 
       setLoading(false);
     } catch (error) {
@@ -514,7 +516,7 @@ export default function AdminDashboard() {
     setSaving(true);
     try {
       const allRooms = [...rooms, roomData];
-      setLocalStorage("mqboyspg_rooms", allRooms);
+      setLocalStorage("pgos_rooms", allRooms);
       setRooms(allRooms);
       showToast(`${roomData.name} sharing option added to grid!`, "success");
       setShowAddRoomModal(false);
@@ -534,7 +536,7 @@ export default function AdminDashboard() {
         await loadAllData();
       } else {
         const updated = tenants.map(t => t.id === tData.id ? tData : t);
-        syncCustomCollection("mqboyspg_tenants", updated, setTenants);
+        syncCustomCollection("pgos_tenants", updated, setTenants);
       }
       showToast("Resident student details updated successfully.", "success");
       setActiveTenantEdit(null);
@@ -609,20 +611,20 @@ export default function AdminDashboard() {
           }
           return t;
         });
-        syncCustomCollection("mqboyspg_tenants", updatedTenants, setTenants);
+        syncCustomCollection("pgos_tenants", updatedTenants, setTenants);
 
         // 2. Decrement room vacancies
-        const localRooms = getLocalStorage("mqboyspg_rooms", DEFAULT_ROOMS);
+        const localRooms = getLocalStorage("pgos_rooms", DEFAULT_ROOMS);
         const matchedRoom = localRooms.find((r: any) => r.id === room.id || r.name === room.name);
         if (matchedRoom) {
           matchedRoom.availableRooms = Math.max(0, matchedRoom.availableRooms - 1);
           matchedRoom.currentOccupancy = (matchedRoom.currentOccupancy || 0) + 1;
-          syncCustomCollection("mqboyspg_rooms", localRooms, setRooms);
+          syncCustomCollection("pgos_rooms", localRooms, setRooms);
         }
 
         // 3. Create initial payment in mock db
         if (payment) {
-          const mockPayments = getLocalStorage("mqboyspg_payments", DEFAULT_PAYMENTS);
+          const mockPayments = getLocalStorage("pgos_payments", DEFAULT_PAYMENTS);
           const newPay = {
             id: "p_" + Math.random().toString(36).substr(2, 9),
             tenantName: student.name,
@@ -633,8 +635,7 @@ export default function AdminDashboard() {
             paidDate: payDate || ""
           };
           mockPayments.push(newPay);
-          mockDb.setStorageItem("mqboyspg_payments", mockPayments);
-          setPayments(mockPayments);
+          syncCustomCollection("pgos_payments", mockPayments, setPayments);
         }
       }
       showToast(`${student.name} assigned to Room ${room.roomNumber} successfully.`, "success");
@@ -656,7 +657,7 @@ export default function AdminDashboard() {
         await loadAllData();
       } else {
         const updated = tenants.filter(t => t.id !== id);
-        syncCustomCollection("mqboyspg_tenants", updated, setTenants);
+        syncCustomCollection("pgos_tenants", updated, setTenants);
       }
       showToast(`Tenant ${name} deleted successfully.`, "info");
     } catch (err: any) {
@@ -755,7 +756,7 @@ export default function AdminDashboard() {
           }
           return p;
         });
-        syncCustomCollection("mqboyspg_payments", updated, setPayments);
+        syncCustomCollection("pgos_payments", updated, setPayments);
       }
       showToast("Invoice marked as PAID. Receipt available.", "success");
     } catch (err: any) {
@@ -783,7 +784,7 @@ export default function AdminDashboard() {
           paidDate: ""
         };
         const updated = [newInvoice, ...payments];
-        syncCustomCollection("mqboyspg_payments", updated, setPayments);
+        syncCustomCollection("pgos_payments", updated, setPayments);
       }
       showToast(`New rent invoice generated for ${tenantName}.`, "success");
     } catch (err: any) {
@@ -800,7 +801,7 @@ export default function AdminDashboard() {
   // Reviews CRUD
   const moderateReview = (rId: string, status: "Approved" | "Rejected") => {
     const updated = reviews.map(r => r.id === rId ? { ...r, status } : r);
-    syncCustomCollection("mqboyspg_reviews", updated, setReviews);
+    syncCustomCollection("pgos_reviews", updated, setReviews);
     showToast(`Feedback review status set to ${status}.`, "info");
   };
 
@@ -1079,7 +1080,7 @@ export default function AdminDashboard() {
           <h4 className="font-poppins font-bold text-base text-text-main">Recent System Inquiries & Activity</h4>
           <div className="space-y-4">
             {bookings.slice(0, 3).map((b, i) => {
-              const pgName = "MQBoysPG";
+              const pgName = "PGOS";
               const messageText = `Hello ${b.full_name},
 
 Greetings from ${pgName} 👋
@@ -1227,7 +1228,7 @@ Thank you.`;
             </thead>
             <tbody className="divide-y divide-border-main/40">
               {filtered.map((b) => {
-                const pgName = "MQBoysPG";
+                const pgName = "PGOS";
                 const messageText = `Hello ${b.full_name},
 
 Greetings from ${pgName} 👋
@@ -1630,6 +1631,8 @@ Thank you.`;
               const roomTenants = tenants.filter(t => t.roomNumber === roomNumber);
               const isExpanded = !!expandedRoomNumbers[roomNumber];
               const occupancyCount = roomTenants.length;
+              const roomObj = physicalRooms.find(r => r.roomNumber === roomNumber);
+              const maxOccupancy = roomObj ? roomObj.maxOccupancy : 2;
 
               return (
                 <div 
@@ -1644,7 +1647,9 @@ Thank you.`;
                     <div className="flex items-center gap-3">
                       <Building className="text-primary-main shrink-0" size={18} />
                       <div>
-                        <h4 className="font-poppins font-bold text-sm text-text-main">Room {roomNumber}</h4>
+                        <h4 className="font-poppins font-bold text-sm text-text-main">
+                          Room {roomNumber} ({occupancyCount}/{maxOccupancy})
+                        </h4>
                         <span className="text-[10px] text-muted-main font-medium uppercase">
                           {occupancyCount === 0 ? "Empty" : `${occupancyCount} ${occupancyCount === 1 ? "Resident" : "Residents"}`}
                         </span>
@@ -2252,7 +2257,7 @@ Thank you.`;
     const toggleReviewStatus = (rId: string, currentStatus: string) => {
       const nextStatus = currentStatus === "Approved" ? "Pending" : "Approved";
       const updated = reviews.map(r => r.id === rId ? { ...r, status: nextStatus } : r);
-      syncCustomCollection("mqboyspg_reviews", updated, setReviews);
+      syncCustomCollection("pgos_reviews", updated, setReviews);
       showToast(`Review status updated to ${nextStatus}!`, "success");
     };
 
@@ -2328,7 +2333,7 @@ Thank you.`;
                   onClick={() => {
                     if (confirm("Are you sure you want to delete this review?")) {
                       const list = reviews.filter(item => item.id !== r.id);
-                      syncCustomCollection("mqboyspg_reviews", list, setReviews);
+                      syncCustomCollection("pgos_reviews", list, setReviews);
                       showToast("Review deleted successfully.", "info");
                     }
                   }}
@@ -2609,7 +2614,7 @@ Thank you.`;
               </div>
               {!sidebarCollapsed && (
                 <span className="text-base font-poppins font-black tracking-tight text-text-main">
-                  MQ<span className="text-primary-main">BoysPG</span>
+                  PG<span className="text-primary-main">OS</span>
                 </span>
               )}
             </Link>
@@ -3790,7 +3795,7 @@ Thank you.`;
             
             {/* Receipt Header */}
             <div className="text-center space-y-2 pb-4 border-b border-border-main">
-              <h2 className="text-2xl font-poppins font-black text-text-main">MQBoysPG</h2>
+              <h2 className="text-2xl font-poppins font-black text-text-main">PGOS</h2>
               <p className="text-[10px] text-muted-main uppercase tracking-wider font-semibold">Rent Receipt & Bill Invoice</p>
             </div>
 
@@ -4048,7 +4053,7 @@ Thank you.`;
             <form onSubmit={(e) => {
               e.preventDefault();
               const updated = reviews.map(r => r.id === activeEditReview.id ? activeEditReview : r);
-              syncCustomCollection("mqboyspg_reviews", updated, setReviews);
+              syncCustomCollection("pgos_reviews", updated, setReviews);
               setActiveEditReview(null);
               showToast("Review details updated!", "success");
             }} className="space-y-4 font-poppins text-xs">
@@ -4173,7 +4178,7 @@ Thank you.`;
                 status: newReview.status
               };
               const updated = [payload, ...reviews];
-              syncCustomCollection("mqboyspg_reviews", updated, setReviews);
+              syncCustomCollection("pgos_reviews", updated, setReviews);
               setShowAddReviewModal(false);
               showToast("New review added successfully!", "success");
             }} className="space-y-4 font-poppins text-xs">
@@ -4299,7 +4304,8 @@ Thank you.`;
         </div>
       )}
 
-
+      {/* Floating Copilot Experience */}
+      <CopilotLauncher />
     </div>
   );
 }

@@ -103,7 +103,7 @@ export default function Facilities() {
             Premium Amenities for Premium Living
           </h2>
           <p className="text-muted-main text-base sm:text-lg leading-relaxed">
-            MQBoysPG is loaded with first-class amenities designed to make your student life comfortable and productive.
+            PGOS is loaded with first-class amenities designed to make your student life comfortable and productive.
           </p>
         </div>
 

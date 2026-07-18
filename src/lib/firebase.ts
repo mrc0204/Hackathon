@@ -34,7 +34,7 @@ if (isFirebaseConfigured) {
   }
 } else {
   console.warn(
-    "Firebase environment variables are missing. MQBoysPG is running in Mock Database mode (using LocalStorage)."
+    "Firebase environment variables are missing. PGOS is running in Mock Database mode (using LocalStorage)."
   );
 }
 

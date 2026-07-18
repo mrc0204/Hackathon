@@ -86,11 +86,11 @@ export default function Footer({ contact }: FooterProps) {
                 <Home size={18} className="stroke-[2.5]" />
               </div>
               <span className="text-2xl tracking-tight text-[#f5f2eb]" style={{ fontFamily: 'Maybro, serif' }}>
-                MQ<span className="text-[#d5987d]">BoysPG</span>
+                PG<span className="text-[#d5987d]">OS</span>
               </span>
             </Link>
             <p className="text-xs sm:text-sm text-[#f5f2eb]/60 leading-relaxed font-sans font-medium">
-              MQBoysPG is dedicated to providing high-quality, secure, and comfortable co-living spaces for boys and young professionals.
+              PGOS is dedicated to providing high-quality, secure, and comfortable co-living spaces for boys and young professionals.
             </p>
             
             {/* Social Handlers */}
@@ -175,7 +175,7 @@ export default function Footer({ contact }: FooterProps) {
       {/* Lower Footer */}
       <div className="border-t border-[#4a3a31] bg-[#2f231d] py-6">
         <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-[#f5f2eb]/50 font-medium">
-          <p>© {currentYear} MQBoysPG. All rights reserved.</p>
+          <p>© {currentYear} PGOS. All rights reserved.</p>
           
           <div className="flex items-center gap-6">
             <a href="#" className="hover:text-[#d5987d] transition-colors">Privacy Policy</a>

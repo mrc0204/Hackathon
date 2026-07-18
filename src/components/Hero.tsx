@@ -221,7 +221,7 @@ export default function Hero() {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="text-base sm:text-lg md:text-xl text-muted-main max-w-2xl font-medium leading-relaxed font-sans tracking-wide"
           >
-            MQBoysPG offers modern, secure co-living spaces tailored for students and professionals. Equipped with high-speed internet, premium food, laundry, and round-the-clock wardens.
+            PGOS offers modern, secure co-living spaces tailored for students and professionals. Equipped with high-speed internet, premium food, laundry, and round-the-clock wardens.
           </motion.p>
 
           {/* Typing Animation Line */}

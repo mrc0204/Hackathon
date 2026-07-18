@@ -23,7 +23,7 @@ export default function Contact({ contact }: ContactProps) {
 
   // Pre-configured WhatsApp text
   const waMessage = encodeURIComponent(
-    "Hi MQBoysPG! I visited your website and would like to check availability and book a room. Could you please guide me?"
+    "Hi PGOS! I visited your website and would like to check availability and book a room. Could you please guide me?"
   );
   
   // Construct dynamic WhatsApp Link
@@ -188,7 +188,7 @@ export default function Contact({ contact }: ContactProps) {
             className="rounded-3xl overflow-hidden border border-border-main shadow-[0_4px_30px_rgba(0,0,0,0.02)] min-h-[320px] bg-slate-200"
           >
             <iframe
-              title="MQBoysPG Map Location"
+              title="PGOS Map Location"
               src={contact.mapsLink}
               className="w-full h-full border-0 min-h-[320px]"
               allowFullScreen

@@ -239,7 +239,7 @@ export default function BookingModal({
                   Reservation Received!
                 </h3>
                 <p className="text-muted-main max-w-md font-sans font-medium text-sm leading-relaxed">
-                  Thank you for booking with MQBoysPG. We have logged your request. Our property warden, Rajesh Kumar, will contact you via phone or WhatsApp in 2-4 hours to confirm your move-in slot.
+                  Thank you for booking with PGOS. We have logged your request. Our property warden, Rajesh Kumar, will contact you via phone or WhatsApp in 2-4 hours to confirm your move-in slot.
                 </p>
 
                 <div className="bg-bg-main rounded-2xl p-6 text-left border border-border-main max-w-lg w-full space-y-4">

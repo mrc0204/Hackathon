@@ -49,7 +49,7 @@ export default function LoadingScreen({ onFinished }: LoadingScreenProps) {
         {/* Text Details */}
         <div className="text-center space-y-1.5">
           <h2 className="text-2xl tracking-tight text-text-main" style={{ fontFamily: 'Maybro, serif' }}>
-            MQBoysPG
+            PGOS
           </h2>
           <p className="text-[10px] font-extrabold uppercase tracking-widest text-muted-main animate-pulse">
             Loading Premium Spaces...

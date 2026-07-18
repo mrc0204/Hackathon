@@ -17,7 +17,7 @@ const TESTIMONIALS_LIST: Testimonial[] = [
     role: "IIT Delhi Student",
     avatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=150&q=80",
     rating: 5,
-    comment: "MQBoysPG is by far the best accommodation in the university area. The rooms are clean, the Wi-Fi is super fast for my study sessions, and the food is just like home. Absolutely love the community here!",
+    comment: "PGOS is by far the best accommodation in the university area. The rooms are clean, the Wi-Fi is super fast for my study sessions, and the food is just like home. Absolutely love the community here!",
   },
   {
     name: "Siddharth Patel",
@@ -64,7 +64,7 @@ export default function Testimonials() {
 
   React.useEffect(() => {
     try {
-      const stored = localStorage.getItem("mqboyspg_reviews");
+      const stored = localStorage.getItem("pgos_reviews");
       if (stored) {
         const parsed = JSON.parse(stored);
         const approved = parsed.filter((r: any) => r.status === "Approved");
@@ -75,7 +75,7 @@ export default function Testimonials() {
           ...t,
           status: "Approved"
         }));
-        localStorage.setItem("mqboyspg_reviews", JSON.stringify(initial));
+        localStorage.setItem("pgos_reviews", JSON.stringify(initial));
         setReviewsList(initial);
       }
     } catch (e) {
@@ -119,7 +119,7 @@ export default function Testimonials() {
             Loved by Hundreds of Residents
           </h2>
           <p className="text-muted-main text-sm sm:text-base max-w-xl mx-auto">
-            See what our current and past residents have to say about their co-living experience at MQBoysPG.
+            See what our current and past residents have to say about their co-living experience at PGOS.
           </p>
         </div>
       </div>

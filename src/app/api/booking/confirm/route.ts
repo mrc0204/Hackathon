@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const messageText = 
 `Hello ${name},
 
-We are thrilled to inform you that your room booking at MQBoysPG is SUCCESSFUL! 🎉
+We are thrilled to inform you that your room booking at PGOS is SUCCESSFUL! 🎉
 
 We have officially reserved your bed in the ${roomTypeName} sharing section.
 
@@ -36,7 +36,7 @@ We have officially reserved your bed in the ${roomTypeName} sharing section.
 Please carry copies of your College/Office ID and a Government ID when you check in. If you have any questions or wish to schedule your exact arrival time, feel free to contact us.
 
 We look forward to welcoming you!
-- Team MQBoysPG`;
+- Team PGOS`;
 
     // 3. Trigger WhatsApp integration
     const twilioSid = process.env.TWILIO_ACCOUNT_SID;

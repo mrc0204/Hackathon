@@ -174,7 +174,7 @@ export default function WhyChooseUs() {
               Comfort. Convenience. Community.
             </h2>
             <p className="text-muted-main text-sm sm:text-base leading-relaxed max-w-xl">
-              We go beyond just providing rooms. MQBoysPG is built to give you a better living experience every single day.
+              We go beyond just providing rooms. PGOS is built to give you a better living experience every single day.
             </p>
           </div>
         </div>

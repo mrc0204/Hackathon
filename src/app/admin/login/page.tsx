@@ -97,7 +97,7 @@ export default function AdminLogin() {
                 />
               </div>
               <p className="text-[10px] text-muted-main">
-                Tip: Default password is <code className="bg-bg-main px-1 py-0.5 rounded text-primary-main">mqboyspg2026</code>
+                Tip: Default password is <code className="bg-bg-main px-1 py-0.5 rounded text-primary-main">pgos2026</code>
               </p>
             </div>
 
@@ -121,7 +121,7 @@ export default function AdminLogin() {
 
       {/* Footer copyright */}
       <footer className="text-center py-6 text-xs text-muted-main">
-        <p>© {new Date().getFullYear()} MQBoysPG. Secure Administrative Access.</p>
+        <p>© {new Date().getFullYear()} PGOS. Secure Administrative Access.</p>
       </footer>
     </div>
   );

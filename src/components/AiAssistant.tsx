@@ -16,7 +16,7 @@ export default function AiAssistant() {
     {
       id: "welcome",
       role: "model",
-      text: "Hello! I am your MQBoysPG AI Assistant. How can I help you today? Feel free to ask me about room vacancies, today's meal schedule, visitor timings, contact details, or PG rules!"
+      text: "Hello! I am your PGOS AI Assistant. How can I help you today? Feel free to ask me about room vacancies, today's meal schedule, visitor timings, contact details, or PG rules!"
     }
   ]);
   const [input, setInput] = useState("");
@@ -31,9 +31,11 @@ export default function AiAssistant() {
     "Contact Details"
   ];
 
-  // Auto-scroll to the bottom when messages or loading state changes
+  // Auto-scroll to the bottom when messages or loading state changes (only scroll after interaction)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (messages.length > 1 || loading) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages, loading]);
 
   const handleSendMessage = async (textToSend: string) => {
@@ -96,7 +98,7 @@ export default function AiAssistant() {
       {
         id: "welcome",
         role: "model",
-        text: "Hello! I am your MQBoysPG AI Assistant. How can I help you today? Feel free to ask me about room vacancies, today's meal schedule, visitor timings, contact details, or PG rules!"
+        text: "Hello! I am your PGOS AI Assistant. How can I help you today? Feel free to ask me about room vacancies, today's meal schedule, visitor timings, contact details, or PG rules!"
       }
     ]);
   };
@@ -119,7 +121,7 @@ export default function AiAssistant() {
             Meet Your <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-main to-secondary-main">PG AI Assistant</span>
           </h2>
           <p className="text-sm sm:text-base text-muted-main leading-relaxed max-w-2xl mx-auto">
-            Get accurate and direct answers about MQBoysPG. Ask about room availability, meal menus, contact info, rules, and timings.
+            Get accurate and direct answers about PGOS. Ask about room availability, meal menus, contact info, rules, and timings.
           </p>
         </div>
 
@@ -244,7 +246,7 @@ export default function AiAssistant() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask anything about MQBoysPG (e.g. Is there any vacancy in double AC rooms?)..."
+              placeholder="Ask anything about PGOS (e.g. Is there any vacancy in double AC rooms?)..."
               className="flex-1 px-4.5 py-3.5 bg-bg-main border border-border-main rounded-2xl text-xs text-text-main focus:outline-none focus:ring-1 focus:ring-primary-main focus:border-primary-main font-semibold shadow-inner placeholder-muted-main/70"
               disabled={loading}
             />

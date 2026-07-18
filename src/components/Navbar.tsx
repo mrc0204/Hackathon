@@ -80,7 +80,7 @@ export default function Navbar() {
               <Home size={20} className="stroke-[2.5]" />
             </div>
             <span className="text-2xl tracking-tight text-text-main" style={{ fontFamily: 'Maybro, serif' }}>
-              MQ<span className="text-primary-main">BoysPG</span>
+              PG<span className="text-primary-main">OS</span>
             </span>
           </Link>
 

@@ -71,7 +71,7 @@ export default function Rooms({ rooms, onBookClick }: RoomsProps) {
             Explore Room Types
           </h2>
           <p className="text-muted-main text-base sm:text-lg leading-relaxed">
-            MQBoysPG offers modern sharing solutions designed for comfort, hygiene, and focus.
+            PGOS offers modern sharing solutions designed for comfort, hygiene, and focus.
           </p>
         </div>
 

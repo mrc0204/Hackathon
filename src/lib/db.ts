@@ -159,11 +159,11 @@ export const DEFAULT_CONTACT: ContactInfo = {
   ownerName: "Rajesh Kumar",
   phone: "+91 98765 43210",
   whatsapp: "919876543210", // No plus/spaces for API call
-  email: "contact@mqboyspg.com",
-  address: "MQBoysPG, 12, University Road, Near Sector 6 Metro, New Delhi, 110025",
+  email: "contact@pgos.com",
+  address: "PGOS, 12, University Road, Near Sector 6 Metro, New Delhi, 110025",
   mapsLink: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3504.8329676648753!2d77.21841397630093!3d28.544795375713437!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x390d1df8c80df755%3A0xe543ffb4d24177cb!2sIIT%20Delhi!5e0!3m2!1sen!2sin!4v1719395211993!5m2!1sen!2sin",
-  facebookLink: "https://facebook.com/mqboyspg",
-  instagramLink: "https://instagram.com/mqboyspg",
+  facebookLink: "https://facebook.com/pgos",
+  instagramLink: "https://instagram.com/pgos",
   whatsappLink: "https://wa.me/919876543210"
 };
 
@@ -173,7 +173,7 @@ export const DEFAULT_GALLERY: GalleryImage[] = [
   { id: "g3", url: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=800&q=80", category: "study area", title: "Quiet Study Room" },
   { id: "g4", url: "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80", category: "mess", title: "Dining & Kitchen Area" },
   { id: "g5", url: "https://images.unsplash.com/photo-1545173168-9f1947eebd01?auto=format&fit=crop&w=800&q=80", category: "laundry", title: "Automatic Washing Area" },
-  { id: "g6", url: "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80", category: "reception", title: "MQBoysPG Reception & Lounge" },
+  { id: "g6", url: "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80", category: "reception", title: "PGOS Reception & Lounge" },
   { id: "g7", url: "https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=800&q=80", category: "parking", title: "Two-Wheeler Secure Parking" }
 ];
 
@@ -212,33 +212,33 @@ class MockDB {
   }
 
   getRooms(): Room[] {
-    return this.getStorageItem<Room[]>("mqboyspg_rooms", DEFAULT_ROOMS);
+    return this.getStorageItem<Room[]>("pgos_rooms", DEFAULT_ROOMS);
   }
 
   updateRoom(id: string, updatedRoom: Partial<Room>): void {
     const rooms = this.getRooms();
     const updated = rooms.map(r => r.id === id ? { ...r, ...updatedRoom } : r);
-    this.setStorageItem("mqboyspg_rooms", updated);
+    this.setStorageItem("pgos_rooms", updated);
   }
 
   getContactInfo(): ContactInfo {
-    return this.getStorageItem<ContactInfo>("mqboyspg_contact", DEFAULT_CONTACT);
+    return this.getStorageItem<ContactInfo>("pgos_contact", DEFAULT_CONTACT);
   }
 
   updateContactInfo(info: ContactInfo): void {
-    this.setStorageItem("mqboyspg_contact", info);
+    this.setStorageItem("pgos_contact", info);
   }
 
   getGallery(): GalleryImage[] {
-    return this.getStorageItem<GalleryImage[]>("mqboyspg_gallery", DEFAULT_GALLERY);
+    return this.getStorageItem<GalleryImage[]>("pgos_gallery", DEFAULT_GALLERY);
   }
 
   updateGallery(gallery: GalleryImage[]): void {
-    this.setStorageItem("mqboyspg_gallery", gallery);
+    this.setStorageItem("pgos_gallery", gallery);
   }
 
   getBookings(): Booking[] {
-    return this.getStorageItem<Booking[]>("mqboyspg_bookings", []);
+    return this.getStorageItem<Booking[]>("pgos_bookings", []);
   }
 
   addBooking(booking: Omit<Booking, "id" | "created_at">): Booking {
@@ -250,7 +250,7 @@ class MockDB {
     };
     
     bookings.push(newBooking);
-    this.setStorageItem("mqboyspg_bookings", bookings);
+    this.setStorageItem("pgos_bookings", bookings);
     return newBooking;
   }
 
@@ -509,6 +509,7 @@ export const dbService = {
       return rawRooms.map(r => {
         const occRow = occupancy?.find(o => o.room_id === r.id);
         const vacancies = occRow ? Number(occRow.vacancies) : r.max_occupancy;
+        const currentOccupancy = occRow ? Number(occRow.current_occupancy) : 0;
         return {
           id: r.id,
           roomNumber: r.room_number,
@@ -516,7 +517,7 @@ export const dbService = {
           roomType: r.room_type,
           acType: r.ac_type,
           maxOccupancy: r.max_occupancy,
-          currentOccupancy: r.current_occupancy,
+          currentOccupancy: currentOccupancy,
           vacancies: vacancies,
           monthlyRent: Number(r.monthly_rent_per_head),
           isActive: r.is_active
@@ -734,7 +735,7 @@ export const dbService = {
     // Mock mode delete
     const bookings = mockDb.getBookings();
     const updated = bookings.filter(b => b.id !== id);
-    mockDb.setStorageItem("mqboyspg_bookings", updated);
+    mockDb.setStorageItem("pgos_bookings", updated);
   },
 
   // Get active student tenants (queries students and active room details views)
@@ -789,7 +790,7 @@ export const dbService = {
         };
       });
     }
-    return getLocalStorage("mqboyspg_tenants", DEFAULT_TENANTS);
+    return getLocalStorage("pgos_tenants", DEFAULT_TENANTS);
   },
 
   // Add resident student tenant (concurrency-safe transaction-like rollback process)
@@ -868,7 +869,7 @@ export const dbService = {
 
       return student;
     } else {
-      const allTenants = getLocalStorage("mqboyspg_tenants", DEFAULT_TENANTS);
+      const allTenants = getLocalStorage("pgos_tenants", DEFAULT_TENANTS);
       const studentId = "t_" + Math.random().toString(36).substr(2, 9);
       const newStudent = {
         id: studentId,
@@ -884,18 +885,18 @@ export const dbService = {
       
       // Update room occupancy in mock db
       if (tenant.roomId) {
-        const rooms = getLocalStorage("mqboyspg_rooms", DEFAULT_ROOMS);
+        const rooms = getLocalStorage("pgos_rooms", DEFAULT_ROOMS);
         const matched = rooms.find((r: any) => r.id === tenant.roomId);
         if (matched) {
           matched.availableRooms = Math.max(0, matched.availableRooms - 1);
           matched.currentOccupancy = (matched.currentOccupancy || 0) + 1;
-          mockDb.setStorageItem("mqboyspg_rooms", rooms);
+          mockDb.setStorageItem("pgos_rooms", rooms);
         }
       }
 
       // Record payment in mock db
       if (tenant.payment) {
-        const payments = getLocalStorage("mqboyspg_payments", DEFAULT_PAYMENTS);
+        const payments = getLocalStorage("pgos_payments", DEFAULT_PAYMENTS);
         const newPay = {
           id: "p_" + Math.random().toString(36).substr(2, 9),
           tenantName: tenant.name,
@@ -904,10 +905,10 @@ export const dbService = {
           status: tenant.payment.amountPaid >= tenant.payment.amountDue ? "Paid" : "Pending",
           paidDate: tenant.payment.paymentDate || ""
         };
-        mockDb.setStorageItem("mqboyspg_payments", [newPay, ...payments]);
+        mockDb.setStorageItem("pgos_payments", [newPay, ...payments]);
       }
 
-      mockDb.setStorageItem("mqboyspg_tenants", [newStudent, ...allTenants]);
+      mockDb.setStorageItem("pgos_tenants", [newStudent, ...allTenants]);
       return newStudent;
     }
   },
@@ -1040,7 +1041,7 @@ export const dbService = {
         };
       });
     }
-    return getLocalStorage("mqboyspg_payments", DEFAULT_PAYMENTS);
+    return getLocalStorage("pgos_payments", DEFAULT_PAYMENTS);
   },
 
   // Confirm/record payment using safe database RPC function
@@ -1086,14 +1087,14 @@ export const dbService = {
     }
 
     // Mock local storage fallback
-    const payments = getLocalStorage("mqboyspg_payments", DEFAULT_PAYMENTS);
+    const payments = getLocalStorage("pgos_payments", DEFAULT_PAYMENTS);
     const matched = payments.find((p: any) => p.id === payId) as any;
     if (matched) {
       matched.amount = Number(amountPaid);
       matched.status = status === "paid" ? "Paid" : status === "partial" ? "Pending" : status === "overdue" ? "Overdue" : "Pending";
       matched.paidDate = paymentDate || "";
       matched.notes = notes || "";
-      mockDb.setStorageItem("mqboyspg_payments", payments);
+      mockDb.setStorageItem("pgos_payments", payments);
     }
   },
 
@@ -1120,9 +1121,9 @@ export const dbService = {
     }
 
     // Mock local storage fallback
-    const payments = getLocalStorage("mqboyspg_payments", DEFAULT_PAYMENTS) as any[];
+    const payments = getLocalStorage("pgos_payments", DEFAULT_PAYMENTS) as any[];
     const mockId = Math.random().toString(36).substr(2, 9).toUpperCase();
-    const students = getLocalStorage("mqboyspg_students", DEFAULT_TENANTS);
+    const students = getLocalStorage("pgos_students", DEFAULT_TENANTS);
     const student = students.find((s: any) => s.id === studentId);
     payments.push({
       id: mockId,
@@ -1139,7 +1140,7 @@ export const dbService = {
       amountPaid: 0,
       notes: ""
     });
-    mockDb.setStorageItem("mqboyspg_payments", payments);
+    mockDb.setStorageItem("pgos_payments", payments);
   },
 
   // Generate new rent invoice for a tenant
@@ -1169,7 +1170,7 @@ export const dbService = {
       const client = supabase!;
       try {
         const { data, error } = await client.auth.signInWithPassword({
-          email: "admin@mqboyspg.com",
+          email: "admin@pgos.com",
           password: password
         });
         if (data.user && !error) {
@@ -1185,7 +1186,7 @@ export const dbService = {
     if (isFirebaseConfigured && auth) {
       const fauth = auth;
       try {
-        await signInWithEmailAndPassword(fauth, "admin@mqboyspg.com", password);
+        await signInWithEmailAndPassword(fauth, "admin@pgos.com", password);
         return true;
       } catch (error) {
         console.error("Firebase Login Failed", error);
@@ -1193,9 +1194,9 @@ export const dbService = {
       }
     }
     
-    const adminPassword = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "mqboyspg2026";
+    const adminPassword = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "pgos2026";
     if (password === adminPassword) {
-      if (isClient) sessionStorage.setItem("mqboyspg_admin_logged_in", "true");
+      if (isClient) sessionStorage.setItem("pgos_admin_logged_in", "true");
       return true;
     }
     return false;
@@ -1211,7 +1212,7 @@ export const dbService = {
       await signOut(fauth);
       return;
     }
-    if (isClient) sessionStorage.removeItem("mqboyspg_admin_logged_in");
+    if (isClient) sessionStorage.removeItem("pgos_admin_logged_in");
   },
 
   isAdminLoggedIn(): boolean {
@@ -1235,7 +1236,7 @@ export const dbService = {
       return fauth.currentUser !== null;
     }
     if (isClient) {
-      return sessionStorage.getItem("mqboyspg_admin_logged_in") === "true";
+      return sessionStorage.getItem("pgos_admin_logged_in") === "true";
     }
     return false;
   },
@@ -1256,7 +1257,7 @@ export const dbService = {
       const { data, error } = await client.from("food_menu").select("*");
       if (error) {
         console.error("Failed to fetch food menu from Supabase:", error);
-        return getLocalStorage("mqboyspg_food_menu", defaultMenu);
+        return getLocalStorage("pgos_food_menu", defaultMenu);
       }
       if (data && data.length > 0) {
         const menuRecord: any = {};
@@ -1278,7 +1279,7 @@ export const dbService = {
         return menuRecord;
       }
     }
-    return getLocalStorage("mqboyspg_food_menu", defaultMenu);
+    return getLocalStorage("pgos_food_menu", defaultMenu);
   },
 
   async updateFoodMenu(day: string, menu: any): Promise<void> {
@@ -1305,9 +1306,9 @@ export const dbService = {
       saturday: { breakfast: "Uttapam & Chutney", lunch: "Khichdi & Papad", dinner: "Matar Paneer & Roti", special: "Kheer Dessert" },
       sunday: { breakfast: "Stuffed Gobhi Paratha", lunch: "Veg Biryani & Raita", dinner: "Shahi Paneer & Garlic Naan", special: "Chef's Double Feast" }
     };
-    const current = getLocalStorage("mqboyspg_food_menu", defaultMenu);
+    const current: any = getLocalStorage("pgos_food_menu", defaultMenu);
     current[day] = menu;
-    localStorage.setItem("mqboyspg_food_menu", JSON.stringify(current));
+    localStorage.setItem("pgos_food_menu", JSON.stringify(current));
   },
 
   // Seed Initial Setup (creates dynamic physical rooms in rooms table if it is completely empty)
